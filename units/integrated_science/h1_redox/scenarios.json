@@ -3,7 +3,7 @@
   1440,
   900
  ],
- "note": "V 단계 전체 시나리오. 한 번에 돌리면 120초를 넘으므로 부분별로 나눠 실행함(2026-11-12)",
+ "note": "V 단계 전체 시나리오. 한 번에 돌리면 120초를 넘으므로 부분별로 나눠 실행함(2026-11-12) / 2026-11-26 검수 수정본 반영: 금속 모양 단계 삭제, 철의 제련을 생활 속 4번으로",
  "steps": [
   {
    "do": "viewport",
@@ -148,11 +148,6 @@
    "ms": 300
   },
   {
-   "do": "radio",
-   "name": "metalShape",
-   "value": "line"
-  },
-  {
    "do": "click",
    "id": "pauseBtn"
   },
@@ -245,11 +240,6 @@
    "ms": 300
   },
   {
-   "do": "radio",
-   "name": "metalShape",
-   "value": "spiral"
-  },
-  {
    "do": "click",
    "id": "pauseBtn"
   },
@@ -337,11 +327,6 @@
    "ms": 300
   },
   {
-   "do": "radio",
-   "name": "metalShape",
-   "value": "heart"
-  },
-  {
    "do": "click",
    "id": "pauseBtn"
   },
@@ -424,11 +409,6 @@
   {
    "do": "wait",
    "ms": 300
-  },
-  {
-   "do": "radio",
-   "name": "metalShape",
-   "value": "spiral"
   },
   {
    "do": "click",
@@ -735,8 +715,17 @@
   },
   {
    "do": "radio",
+   "name": "simOption",
+   "value": "life"
+  },
+  {
+   "do": "wait",
+   "ms": 300
+  },
+  {
+   "do": "radio",
    "name": "rxnOption",
-   "value": "2"
+   "value": "4"
   },
   {
    "do": "wait",
@@ -792,8 +781,17 @@
   },
   {
    "do": "radio",
+   "name": "simOption",
+   "value": "life"
+  },
+  {
+   "do": "wait",
+   "ms": 300
+  },
+  {
+   "do": "radio",
    "name": "rxnOption",
-   "value": "2"
+   "value": "4"
   },
   {
    "do": "wait",
@@ -923,11 +921,6 @@
   {
    "do": "wait",
    "ms": 300
-  },
-  {
-   "do": "radio",
-   "name": "metalShape",
-   "value": "heart"
   },
   {
    "do": "click",

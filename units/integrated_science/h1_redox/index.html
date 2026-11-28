@@ -25,7 +25,7 @@
          ⚙️  [선택 수정] Tailwind 테마 — 브랜드 색상·폰트만 변경
          ════════════════════════════════════════════════════════ -->
     <script>
-        tailwind.config = {
+        if (window.tailwind) window.tailwind.config = {
             theme: {
                 extend: {
                     screens: { 'desktop-only': { 'raw': '(hover: hover) and (pointer: fine)' } },
@@ -221,6 +221,12 @@
             font-size: var(--font-size-small);
         }
 
+        .btn-replay-icon {
+            display: inline-block;
+            margin-inline-end: 0.375rem;
+            vertical-align: -0.2em;
+        }
+
         @media (hover: hover) and (pointer: fine) {
             .btn-action-start:hover {
                 background-color: var(--color-action-hover);
@@ -321,6 +327,8 @@
             font-weight: 700;
             color: #1e293b;
         }
+        .quiz-question, .quiz-answer-box { white-space: pre-wrap; }
+        .chemical-roman { font-family: "Times New Roman", Georgia, serif; }
 
         .quiz-btn-check {
             font-size: var(--font-size-desc);
@@ -582,13 +590,73 @@
             }
         }
 
-        canvas {
-            touch-action: none;
-            cursor: grab;
+        #simCanvas { position: absolute; inset: 0; display: block; cursor: default; touch-action: auto; }
+        .reaction-helper { width: max-content; max-width: calc(100% - 1rem); }
+        #rxnContainer .select-option-text { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }
+        #reactionResultSlot {
+            position: absolute;
+            inset: auto 8rem 1.125rem;
+            height: 3.75rem;
+            display: grid;
+            place-items: center;
+            min-width: 0;
         }
-
-        canvas:active {
-            cursor: grabbing;
+        #reactionResult {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+            gap: 0.5rem;
+        }
+        #resultEquation { font-size: clamp(1.125rem, 1.85vw, 1.625rem); line-height: 1.2; }
+        #resultEquation {
+            position: relative;
+            flex: none;
+            width: max-content;
+            white-space: pre;
+        }
+        .equation-ox { color: #db2777; }
+        .equation-red { color: #c2410c; }
+        #resultEquation svg {
+            position: absolute;
+            inset: -18px 0 auto;
+            width: 100%;
+            height: calc(100% + 36px);
+            pointer-events: none;
+            overflow: visible;
+        }
+        #resultEquation svg text {
+            font-size: 11px;
+            font-weight: 700;
+        }
+        #sceneNote { position: absolute; padding-inline: 0.25rem; line-height: 1.25; }
+        #sceneNote[data-outcome="true"] {
+            padding: 0.375rem 0.625rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+            background: #f8fafc;
+            color: #334155;
+            text-align: center;
+            font-size: 0.875rem;
+            font-weight: 400;
+            line-height: 1.2;
+        }
+        #reactionResult[hidden], #sceneNote[hidden] { display: none; }
+        @media (max-width: 767px), (hover: none) and (pointer: coarse) {
+            #resetBtn {
+                width: 2.5rem;
+                height: 2.5rem;
+                padding-inline: 0;
+                justify-content: center;
+                gap: 0;
+            }
+            #resetBtn .reset-label { display: none; }
+            #reactionResultSlot { inset-inline: 0.75rem 4.25rem; }
+        }
+        @media (max-width: 767px) and (orientation: portrait) {
+            #workspace > #content-area { height: auto; }
+            #canvas-container { min-height: clamp(550px, 155vw, 760px); }
+            #settings-area { min-height: 0; }
         }
 
         .bar-track {
@@ -622,6 +690,12 @@
                 overflow-y: hidden;
             }
         }
+        @media (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+            #redox-body { height: auto; overflow-y: auto; }
+            #content-shell { height: auto; overflow: visible; }
+            #workspace, #content-area { min-height: 420px; }
+            #workspace:fullscreen { min-height: 0; overflow-y: auto; }
+        }
     </style>
 
     <!-- 🚫 [수정 금지] Tailwind 컴포넌트 추출 -->
@@ -644,10 +718,10 @@
      🚫 [수정 금지] BODY — 레이아웃 클래스 수정 금지
      ════════════════════════════════════════════════════════════════════ -->
 
-<body
+<body id="redox-body"
     class="bg-slate-100 text-slate-800 font-sans w-full m-0 p-0 box-border select-none overflow-x-hidden md:overflow-hidden landscape:overflow-hidden flex flex-col justify-center md:h-[100dvh] landscape:h-[100dvh]">
 
-    <div
+    <div id="content-shell"
         class="flex flex-col w-full max-w-[1680px] mx-auto p-2 gap-2 box-border md:h-[100dvh] md:overflow-hidden landscape:h-[100dvh] landscape:overflow-hidden relative">
 
         <!-- ═══════════════════════════════════════════════════════════════
@@ -678,29 +752,6 @@
                     </svg>
                 </button>
                 <div class="hidden landscape:flex desktop-only:flex items-center">
-                    <!-- SOUND MANAGER -->
-                    <div id="volume-popup"
-                        class="flex items-center overflow-hidden transition-all duration-300 w-0 opacity-0">
-                        <div
-                            class="flex items-center gap-2 w-48 px-3 bg-white border border-slate-200 rounded-xl h-[36px] ml-2">
-                            <button id="popup-mute-btn"
-                                class="flex-none text-slate-500 desktop-only:hover:text-indigo-600 transition-colors">
-                                <svg id="sound-icon-popup" class="w-5 h-5" fill="none" stroke="currentColor"
-                                    viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5 10v4a2 2 0 002 2h2l5 5V3l-5 5H7a2 2 0 00-2 2z" />
-                                </svg>
-                            </button>
-                            <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.5"
-                                class="w-full accent-indigo-600 cursor-pointer">
-                        </div>
-                    </div>
-                    <button id="sound-toggle-btn" class="header-button hidden desktop-only:flex ml-2">
-                        <svg id="sound-icon-main" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5 10v4a2 2 0 002 2h2l5 5V3l-5 5H7a2 2 0 00-2 2z" />
-                        </svg>
-                    </button>
                     <!-- 학습 가이드 -->
                     <button id="helpBtn" class="header-button desktop-only:md:hidden font-bold text-lg ml-2">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -742,34 +793,32 @@
 
             <!-- 🚫 [수정 금지] 캔버스 영역 -->
             <section id="content-area"
-                class="ui-box flex-none h-[50vh] md:h-auto landscape:h-auto md:flex-[3] landscape:flex-[3] flex flex-col min-h-[250px] md:min-h-[400px] landscape:min-h-0 overflow-hidden relative bg-white">
-                <!-- 캔버스 상단 환경변수 및 인디케이터 -->
-                <div
-                    class="h-10 pr-4 border-b border-slate-200 flex items-center justify-between flex-none bg-slate-50 z-50 relative gap-4">
-                    <div class="env-text flex items-center gap-4 flex-none pl-4" id="environment-info">
-                        <span id="env-label-canvas">로딩 중...</span><!-- CONTENT_CONFIG.envLabel 자동 주입 -->
+                class="ui-box flex-none h-[50vh] md:h-auto landscape:h-auto md:flex-[3] landscape:flex-[3] flex flex-col min-w-0 min-h-[250px] md:min-h-[400px] landscape:min-h-0 overflow-hidden relative bg-white">
+                <div class="flex-1 min-h-0 w-full relative bg-white overflow-hidden" id="canvas-container">
+                    <div class="reaction-helper absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-white/90 backdrop-blur px-4 py-1.5 rounded-full border border-slate-200 shadow-sm pointer-events-none text-center">
+                        <p id="helperText" role="status" class="helper-text-default break-keep transition-colors">시작을 눌러 반응을 관찰하세요.</p>
                     </div>
-                    <div id="statusIndicator"
-                        class="w-3 h-3 rounded-full bg-emerald-500 border border-slate-300 transition-colors duration-200 translate-y-[1px]">
+                    <canvas id="simCanvas" class="absolute inset-0 w-full h-full block">반응 관찰 모형</canvas>
+                    <p id="sceneNote" hidden class="text-center text-xs font-medium text-slate-600 break-keep"></p>
+                    <div id="reactionResultSlot">
+                        <div id="reactionResult" hidden>
+                            <p id="resultEquation" class="font-bold text-slate-900 text-center"></p>
+                            <button id="equationButton" type="button" aria-label="반응식 크게 보기" title="반응식 크게 보기"
+                                class="inline-grid place-items-center w-9 h-9 shrink-0 rounded-md border border-slate-300 bg-slate-100 text-slate-700 desktop-only:hover:bg-slate-200">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6"/>
+                                </svg>
+                            </button>
+                        </div>
                     </div>
                 </div>
-
-                <div class="flex-1 w-full relative bg-white overflow-hidden" id="canvas-container">
-                    <!-- 콘텐츠 상태 -->
-                    <div
-                        class="absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-white/90 backdrop-blur px-4 py-1.5 rounded-full border border-slate-200 shadow-sm pointer-events-none">
-                        <p id="helperText" class="helper-text-default whitespace-nowrap transition-colors">로딩 중...</p>
-                    </div>
-                    <canvas id="simCanvas" class="w-full h-full block relative z-0">컨텐츠 영역</canvas>
-                </div>
-                <!-- 초기화 -->
-                <button id="resetBtn"
+                <button id="resetBtn" type="button" aria-label="초기화"
                     class="btn-reset-custom flex absolute bottom-4 right-4 z-40 bg-white/95 backdrop-blur border rounded-full px-4 h-10 items-center gap-2 transition-colors shadow-sm">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                     </svg>
-                    초기화
+                    <span class="reset-label">초기화</span>
                 </button>
             </section>
 
@@ -790,7 +839,7 @@
 
                         <!-- 폼 2: 라디오 — 모드 (실행 중 ZONE G가 잠금) -->
                         <div class="panel-block">
-                            <label class="var-label-control">모드</label>
+                            <label class="var-label-control">활동 선택</label>
                             <div class="grid grid-cols-1 gap-2 w-full" id="radioSelectContainer">
                                 <label class="radio-label min-w-0">
                                     <input type="radio" name="simOption" value="oxygen"
@@ -812,44 +861,10 @@
 
                         <!-- 폼 1: 라디오 목록 — 반응 (드롭다운 대신 모두 보이게, 목록은 모드에 따라 JS가 채움, 2026-11-13 사용자 수정) -->
                         <div class="panel-block" id="rxnBlock">
-                            <label class="var-label-control">반응</label>
+                            <label class="var-label-control">반응 선택</label>
                             <div class="grid grid-cols-1 gap-2 w-full" id="rxnContainer"></div>
                         </div>
 
-                        <!-- 폼 2: 라디오 — 금속 모양 (구리줄·아연일 때만) -->
-                        <div class="panel-block hidden" id="shapeBlock">
-                            <label class="var-label-control">금속 모양</label>
-                            <div class="grid grid-cols-3 gap-2 w-full" id="shapeContainer">
-                                <label class="radio-label min-w-0">
-                                    <input type="radio" name="metalShape" value="line"
-                                        class="w-4 h-4 mt-[2px] accent-indigo-600 cursor-pointer flex-shrink-0" checked>
-                                    <span class="select-option-text whitespace-nowrap">직선</span>
-                                </label>
-                                <label class="radio-label min-w-0">
-                                    <input type="radio" name="metalShape" value="heart"
-                                        class="w-4 h-4 mt-[2px] accent-indigo-600 cursor-pointer flex-shrink-0">
-                                    <span class="select-option-text whitespace-nowrap">하트</span>
-                                </label>
-                                <label class="radio-label min-w-0">
-                                    <input type="radio" name="metalShape" value="spiral"
-                                        class="w-4 h-4 mt-[2px] accent-indigo-600 cursor-pointer flex-shrink-0">
-                                    <span class="select-option-text whitespace-nowrap">나선</span>
-                                </label>
-                            </div>
-                        </div>
-
-                        <!-- 폼 6: 관찰 게이지 — 반응 진행도 -->
-                        <div class="panel-block" id="gaugeBlock">
-                            <div class="flex flex-col gap-1">
-                                <div class="flex justify-between items-end">
-                                    <span class="var-label-obs1">반응 진행도</span>
-                                    <span id="val-1" class="var-label-var">0 %</span>
-                                </div>
-                                <div class="bar-track">
-                                    <div id="bar-1" class="bar-fill bg-orange-500"></div>
-                                </div>
-                            </div>
-                        </div>
 
                         <!-- ─────────────────────────────────────────────
                          ✏️  입력 폼 영역 끝
@@ -859,9 +874,8 @@
                         <!-- 🚫 [수정 금지] 하단 동작 버튼 (텍스트만 변경 가능) -->
                         <div class="flex flex-col gap-2">
                             <div class="grid grid-cols-2 gap-2">
-                                <button id="pauseBtn"
-                                    class="btn-action-start col-span-2 py-2 border rounded-lg transition-colors">▶
-                                    시작</button>
+                                <button id="pauseBtn" type="button"
+                                    class="btn-action-start col-span-2 py-2 border rounded-lg transition-colors">▶ 시작</button>
                                 <button id="conceptBtn" class="btn-sub py-2 border rounded-lg transition-colors">개념
                                     정리</button>
                                 <button id="quizBtn" class="btn-sub py-2 border rounded-lg transition-colors">확인
@@ -1006,57 +1020,55 @@
             "envLabel": "산화·환원 반응 시뮬레이터",
             "envLabelpanel": "",
             "guide": {
-                "intro": "산소의 이동과 전자의 이동으로 산화·환원 반응을 설명하고, 산화와 환원은 항상 동시에 일어난다는 것과 광합성·세포호흡·철의 제련 같은 생활 주변의 산화·환원 반응을 확인할 수 있다.",
+                "intro": "반응 장면과 모형을 통해 산소와 전자의 이동을 관찰하고, 어떤 물질이 산화되고 환원되는지 확인할 수 있다.",
                 "steps": [
-                    "모드에서 산소의 이동, 전자의 이동, 생활 속 산화·환원 중 하나를 고르고, 반응 목록에서 관찰할 반응을 고른다.",
-                    "산소의 이동 모드에서는 시작 버튼을 눌러 가열하고, 검은색 산화 구리(II)가 붉은색 구리로 변하는 모습과 입자 모형에서 산소 원자가 옮겨 가는 모습을 관찰한다.",
-                    "전자의 이동 모드에서는 구리줄·아연의 모양(직선·하트·나선)을 고른 뒤 시작 버튼을 눌러 비커 속에서 금속이 석출되고 용액 색이 변하는 모습과 전자가 옮겨 가는 모습을 관찰한다.",
-                    "반응식 아래에 산화(산소를 얻음·전자를 잃음)와 환원(산소를 잃음·전자를 얻음) 표시가 같은 순간에 함께 켜지는지 확인한다.",
-                    "생활 속 산화·환원 모드에서는 광합성, 세포호흡, 메테인의 연소, 철이 녹스는 반응 중 하나를 고르고 시작 버튼을 눌러 어떤 물질이 산화되고 어떤 물질이 환원되는지 관찰한다. 처음부터 다시 하려면 초기화 버튼을 누른다."
+                    "활동과 관찰할 반응을 선택한다.",
+                    "시작을 눌러 왼쪽 반응 장면에서 나타나는 변화를 살펴본다.",
+                    "오른쪽 반응 모형에서 반응 전후의 입자 변화를 살펴본다. 산소나 전자가 이동하는 경우 어느 물질에서 어느 물질로 이동하는지 확인한다.",
+                    "반응이 끝나면 하단의 화학 반응식에서 어떤 물질이 생성되었는지, 어떤 물질이 산화되고 환원되었는지 확인한다."
                 ]
             },
             "concept": [
                 {
                     "color": "orange",
                     "title": "산소의 이동으로 본 산화·환원",
-                    "desc": "물질이 산소를 얻는 반응을 산화, 산소를 잃는 반응을 환원이라고 합니다. 산화 구리(II)를 숯가루와 함께 가열하면(2CuO + C → 2Cu + CO₂) 검은색 산화 구리(II)는 산소를 잃고 붉은색 구리로 환원되고, 탄소는 산소를 얻어 이산화 탄소로 산화되며, 이산화 탄소 때문에 석회수가 뿌옇게 흐려집니다. 산화 구리(II)와 수소의 반응(CuO + H₂ → Cu + H₂O)에서도 산화 구리(II)는 환원되고 수소는 산화됩니다."
+                    "desc": "산소가 이동하는 반응에서 산소를 얻는 물질은 산화되고, 산소를 잃는 물질은 환원된다. 산화 구리(Ⅱ)와 탄소를 함께 가열하면 산화 구리(Ⅱ)는 산소를 잃어 구리로 환원되고, 탄소는 그 산소를 얻어 이산화 탄소로 산화된다."
                 },
                 {
                     "color": "green",
                     "title": "전자의 이동으로 본 산화·환원",
-                    "desc": "물질이 전자를 잃는 반응을 산화, 전자를 얻는 반응을 환원이라고 합니다. 구리줄을 질산 은 수용액에 넣으면(2Ag⁺ + Cu → 2Ag + Cu²⁺) 구리는 전자를 잃고 구리 이온(Cu²⁺)이 되어 수용액이 점점 푸른색으로 변하고, 은 이온(Ag⁺)은 전자를 얻어 금속 은으로 석출됩니다. 마그네슘의 연소처럼 산소의 이동으로 환원을 설명하기 어려운 반응은 전자의 이동으로 설명합니다. 마그네슘은 전자를 잃어 마그네슘 이온(Mg²⁺)으로 산화되고, 산소는 전자를 얻어 산화 이온(O²⁻)으로 환원됩니다."
+                    "desc": "산소의 이동 없이도 전자를 주고받으면 산화·환원이 일어난다. 구리와 질산 은 수용액이 반응하면 구리 원자는 전자를 잃어 구리 이온으로 산화되고, 은 이온은 그 전자를 얻어 은으로 환원된다. 이처럼 전자를 잃는 산화와 전자를 얻는 환원은 한 반응에서 함께 일어난다."
                 },
                 {
                     "color": "blue",
-                    "title": "산화와 환원은 항상 동시에 일어난다",
-                    "desc": "한 물질이 산소를 잃으면 다른 물질이 그 산소를 얻고, 한 물질이 전자를 잃으면 다른 물질이 그 전자를 얻습니다. 따라서 산화 반응과 환원 반응은 항상 동시에 일어나며, 한쪽만 일어나는 반응은 없습니다. 이처럼 산소나 전자의 이동이 일어나는 반응을 산화·환원 반응이라고 합니다. 단, 반응식에 산소가 들어 있다고 해서 모두 산화·환원 반응인 것은 아닙니다."
-                },
-                {
-                    "color": "purple",
-                    "title": "생활 주변의 산화·환원 반응",
-                    "desc": "광합성(6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂)에서는 이산화 탄소에서 환원이, 물에서 산화가 일어나고, 세포호흡(C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O)에서는 포도당에서 산화가, 산소에서 환원이 일어납니다. 화석 연료인 메테인의 연소(CH₄ + 2O₂ → CO₂ + 2H₂O)에서는 메테인이 산화되고, 철이 녹스는 반응(4Fe + 3O₂ → 2Fe₂O₃)에서는 철이 산화됩니다. 용광로에서 철의 제련(Fe₂O₃ + 3CO → 2Fe + 3CO₂)이 일어날 때는 산화 철(III)이 환원되고 일산화 탄소가 산화됩니다."
+                    "title": "생활 속 산화·환원 반응",
+                    "desc": "생활 속 산화·환원 반응은 물질의 변화와 에너지 전환에 관여한다. 광합성에서는 빛에너지가 포도당의 화학 에너지로 저장되고, 세포 호흡에서는 포도당이 산화되면서 생명 활동에 필요한 에너지를 얻는다. 메테인의 연소에서는 열이 방출되고, 철이 산화되면 표면에 녹이 생긴다. 철의 제련에서는 산화 철(Ⅲ)을 환원해 철을 얻는다. 이처럼 산화·환원 반응은 우리 생활 속에서 쉽게 찾아볼 수 있다."
                 }
             ],
             "quizzes": [
                 {
-                    "q": "산화 구리(II) 가루와 숯가루를 시험관에 넣고 가열하였더니 2CuO + C → 2Cu + CO₂ 반응이 일어났다. 이에 대한 설명으로 옳은 것만을 고른 것은?\n\nㄱ. 검은색 가루가 붉은색 구리 가루로 변한다.\nㄴ. 산화 구리(II)는 산소를 얻어 산화된다.\nㄷ. 석회수가 뿌옇게 흐려지는 것으로 보아 이산화 탄소가 생성된다.\n\n① ㄱ   ② ㄴ   ③ ㄱ, ㄷ   ④ ㄴ, ㄷ",
-                    "a": "정답: ③ ㄱ, ㄷ.\n해설: 산화 구리(II)는 산소를 잃고 구리로 환원되고, 탄소는 산소를 얻어 이산화 탄소로 산화됩니다.\n따라서 ㄴ은 틀립니다.\n"
+                    "q": "산화 구리(Ⅱ)와 탄소를 함께 가열하면 2CuO + C → 2Cu + CO₂ 반응이 일어난다. 이 반응에서 산소를 잃어 환원되는 물질은 무엇일까?",
+                    "a": "정답: 산화 구리(Ⅱ)\n해설: 산화 구리(Ⅱ)는 산소를 잃고 구리로 환원된다. 탄소는 그 산소를 얻어 이산화 탄소로 산화된다."
                 },
                 {
-                    "q": "구리줄을 질산 은 수용액에 넣었더니 2Ag⁺ + Cu → 2Ag + Cu²⁺ 반응이 일어났다. 이에 대한 설명으로 옳은 것은?\n\n① 구리는 전자를 얻어 환원된다.\n② 은 이온은 전자를 잃어 산화된다.\n③ 구리줄 표면에 석출된 금속은 구리이다.\n④ 수용액이 푸른색으로 변하는 것은 구리가 구리 이온(Cu²⁺)이 되어 녹아 들어가기 때문이다.",
-                    "a": "정답: ④ 수용액이 푸른색으로 변하는 것은 구리가 구리 이온(Cu²⁺)이 되어 녹아 들어가기 때문이다.\n해설: 구리는 전자를 잃고 구리 이온으로 산화되어 수용액이 푸른색으로 변하고, 은 이온은 전자를 얻어 금속 은으로 환원되어 구리줄 표면에 석출됩니다.\n"
+                    "q": "구리줄을 질산 은 수용액에 넣었을 때 구리줄 표면에 석출되는 금속은 무엇일까?",
+                    "a": "정답: 은\n해설: 은 이온(Ag⁺)이 구리에서 전자를 얻어 은으로 환원되어 구리줄 표면에 석출된다."
                 },
                 {
-                    "q": "마그네슘 리본을 공기 중에서 가열하였더니 2Mg + O₂ → 2MgO 반응이 일어났다. 이에 대한 설명으로 옳지 않은 것은?\n\n① 마그네슘은 전자를 잃어 마그네슘 이온(Mg²⁺)이 된다.\n② 산소는 전자를 얻어 산화 이온(O²⁻)이 된다.\n③ 전자는 마그네슘에서 산소로 이동한다.\n④ 마그네슘이 산화된 뒤 나중에 산소가 환원되므로 산화와 환원은 동시에 일어나지 않는다.",
-                    "a": "정답: ④\n해설: 마그네슘이 잃은 전자를 산소가 얻으므로 전자를 잃는 반응과 얻는 반응은 함께 일어납니다.\n산화와 환원은 항상 동시에 일어납니다.\n"
+                    "q": "구리와 질산 은 수용액의 반응에서 수용액이 점점 푸른색으로 변하는 까닭은 무엇일까?",
+                    "a": "정답: 구리가 전자를 잃고 구리 이온(Cu²⁺)이 되어 수용액에 녹아 들어가기 때문이다.\n해설: 구리는 전자를 잃어 산화된다."
                 },
                 {
-                    "q": "산화·환원 반응에 대한 설명으로 옳은 것만을 고른 것은?\n\nㄱ. 반응식에 산소가 들어 있으면 모두 산화·환원 반응이다.\nㄴ. 철이 녹스는 반응(4Fe + 3O₂ → 2Fe₂O₃)에서 산소가 환원되는 것은 전자의 이동으로 설명한다.\nㄷ. 철의 제련(Fe₂O₃ + 3CO → 2Fe + 3CO₂)에서 환원되는 물질은 산화 철(III)이다.\n\n① ㄱ   ② ㄷ   ③ ㄱ, ㄴ   ④ ㄴ, ㄷ",
-                    "a": "정답: ④ ㄴ, ㄷ.\n해설: 반응식에 산소가 들어 있어도 산화·환원 반응이 아닌 반응이 있으므로 ㄱ은 틀립니다.\n철이 녹스는 반응에서 산소는 전자를 얻어 산화 이온이 되고, 철의 제련에서 산화 철(III)은 산소를 잃어 철로 환원됩니다.\n"
+                    "q": "마그네슘이 연소하여 산화 마그네슘이 될 때 전자는 어느 물질에서 어느 물질로 이동할까?",
+                    "a": "정답: 마그네슘에서 산소로 이동한다.\n해설: 마그네슘은 전자를 잃어 산화되고, 산소는 전자를 얻어 환원된다."
                 },
                 {
-                    "q": "광합성(6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂)에서 산화되는 물질과 환원되는 물질을 옳게 짝 지은 것은?\n\n① 산화 : 이산화 탄소, 환원 : 물\n② 산화 : 물, 환원 : 이산화 탄소\n③ 산화 : 포도당, 환원 : 산소\n④ 산화 : 물, 환원 : 산소",
-                    "a": "정답: ② 산화 : 물, 환원 : 이산화 탄소.\n해설: 광합성에서는 이산화 탄소에서 환원이, 물에서 산화가 일어납니다.\n이산화 탄소의 환원은 산소를 잃는 것으로 설명할 수 있지만, 물의 산화는 산소의 이동만으로 설명하기 어렵습니다.\n포도당 산화·산소 환원은 세포호흡입니다.\n"
+                    "q": "산화와 환원은 따로 일어날까, 동시에 일어날까?",
+                    "a": "정답: 동시에 일어난다.\n해설: 한 물질이 잃은 산소나 전자를 다른 물질이 얻으므로 산화와 환원은 항상 함께 일어난다."
+                },
+                {
+                    "q": "철의 제련에서 산화 철(Ⅲ)은 산소를 얻을까, 잃을까?",
+                    "a": "정답: 산소를 잃는다.\n해설: 산화 철(Ⅲ)은 산소를 잃고 철로 환원된다. 일산화 탄소는 그 산소를 얻어 이산화 탄소로 산화된다."
                 }
             ]
         };
@@ -1073,9 +1085,9 @@
             duration: { oxygen: 6, electron: 6, life: 6 },   /* 진행도 0→100 %에 걸리는 시간(초) */
             modeNames: { oxygen: '산소의 이동', electron: '전자의 이동', life: '생활 속 산화·환원' },
             rxnNames: {
-                oxygen: ['산화 구리(II) + 탄소(숯가루)', '산화 구리(II) + 수소', '철의 제련(용광로)', '마그네슘 + 이산화 탄소(드라이아이스)'],
+                oxygen: ['산화 구리(II) + 탄소(숯가루)', '산화 구리(II) + 수소', '마그네슘 + 이산화 탄소(드라이아이스)'],
                 electron: ['구리 + 질산 은 수용액', '마그네슘의 연소', '아연 + 황산 구리(II) 수용액'],
-                life: ['광합성', '세포호흡', '메테인의 연소', '철이 녹스는 반응']
+                life: ['광합성', '세포호흡', '메테인의 연소', '철이 녹스는 반응', '철의 제련(용광로)']
             },
             /* 꼬리표 근거 문구 (key = 모드 첫 글자 + 반응 번호). 산소의 이동으로 설명할 수 있는 쪽에만 근거를 붙인다
                (광합성의 이산화 탄소 환원·세포호흡의 포도당 산화·메테인 산화). 물의 산화·산소의 환원은 산소의 이동으로
@@ -1086,7 +1098,8 @@
                 l0: { ox: '', red: '산소를 잃음' },
                 l1: { ox: '산소를 얻음', red: '' },
                 l2: { ox: '산소를 얻음', red: '' },
-                l3: { ox: '전자를 잃음', red: '전자를 얻음' }
+                l3: { ox: '전자를 잃음', red: '전자를 얻음' },
+                l4: { ox: '산소를 얻음', red: '산소를 잃음' }
             }
         };
         /* ████ ZONE B 끝 ████████████████████████████████████████████████████████ */
@@ -1113,7 +1126,7 @@
 
         /* ════════════════════════════════════════════════════════════════════════
            🚫 ZONE D — CORE ENGINE (수정 금지)
-           캔버스·상태·사운드·DOM캐시 등 엔진 코어 초기화
+           캔버스·상태·DOM캐시 등 엔진 코어 초기화
            ════════════════════════════════════════════════════════════════════════ */
         const canvas = document.getElementById('simCanvas');
         const ctx = canvas ? canvas.getContext('2d') : null;
@@ -1151,6 +1164,12 @@
             if (el) el.addEventListener(type, handler);
         };
 
+        const romanParts = text => text.split(/(\((?:[IVXLCDM]+|[Ⅰ-Ⅻ]+)\))/g);
+        const romanLetters = part => part.slice(1, -1).normalize('NFKC');
+        const chemicalMarkup = text => romanParts(text).map((part, i) => i % 2
+            ? `(<span class="chemical-roman">${romanLetters(part)}</span>)`
+            : part.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')).join('');
+
         /* CONTENT_CONFIG → DOM 주입 */
         function renderContent() {
             const C = CONTENT_CONFIG;
@@ -1175,11 +1194,11 @@
             /* 가이드 — 소개 */
             ['guide-intro-desktop', 'guide-intro-modal'].forEach(id => {
                 const el = document.getElementById(id);
-                if (el) el.textContent = C.guide.intro;
+                if (el) el.innerHTML = chemicalMarkup(C.guide.intro);
             });
 
             /* 가이드 — 단계 (모달: 단순 주입) */
-            const stepsHTML = CONTENT_CONFIG.guide.steps.map(s => `<li>${s}</li>`).join('');
+            const stepsHTML = CONTENT_CONFIG.guide.steps.map(s => `<li>${chemicalMarkup(s)}</li>`).join('');
             const modalSteps = document.getElementById('guide-steps-modal');
             if (modalSteps) modalSteps.innerHTML = stepsHTML;
 
@@ -1203,10 +1222,10 @@
                     stepsWrap.innerHTML = `
                 <div class="flex flex-col lg:flex-row gap-x-8 gap-y-1">
                     <ol class="guide-desc flex-1 list-decimal pl-5 space-y-1">
-                        ${col1.map(s => `<li>${s}</li>`).join('')}
+                        ${col1.map(s => `<li>${chemicalMarkup(s)}</li>`).join('')}
                     </ol>
                     <ol class="guide-desc flex-1 list-decimal pl-5 space-y-1" start="${split + 1}">
-                        ${col2.map(s => `<li>${s}</li>`).join('')}
+                        ${col2.map(s => `<li>${chemicalMarkup(s)}</li>`).join('')}
                     </ol>
                 </div>`;
                 }
@@ -1218,7 +1237,7 @@
                 if (stepsWrap) {
                     stepsWrap.innerHTML = `
                 <ol class="guide-desc list-decimal pl-5 space-y-1">
-                    ${steps.map(s => `<li>${s}</li>`).join('')}
+                    ${steps.map(s => `<li>${chemicalMarkup(s)}</li>`).join('')}
                 </ol>`;
                 }
             }
@@ -1235,8 +1254,8 @@
                 conceptContent.innerHTML = C.concept.map(item => {
                     const col = colorMap[item.color] || colorMap.orange;
                     return `<div class="p-4 ${col.bg} border-l-4 ${col.border} rounded-r-xl">
-                        <p class="${col.titleClass} mb-1">${item.title}</p>
-                        <p class="${col.descClass}">${item.desc}</p>
+                        <p class="${col.titleClass} mb-1">${chemicalMarkup(item.title)}</p>
+                        <p class="${col.descClass}">${chemicalMarkup(item.desc)}</p>
                     </div>`;
                 }).join('');
             }
@@ -1298,49 +1317,6 @@
         /* ════ ZONE D 끝 ════════════════════════════════════════════════════════ */
 
 
-        /* ════════════════════════════════════════════════════════════════════════
-           🚫 ZONE E — SOUND MANAGER (수정 금지) (삭제시 uiSound 관련 코드 모두 삭제)
-           ════════════════════════════════════════════════════════════════════════ */
-        const uiSound = (function () {
-            let audioCtx = null, volume = 0.5, previousVolume = 0.5;
-            let iconMain, iconPopup, sliderEl;
-
-            function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
-
-            function playTone(freq, type, duration, volOffset = 0) {
-                if (volume === 0) return;
-                initAudio();
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.type = type;
-                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-                const v = Math.max(0, Math.min(1, volume + volOffset));
-                gain.gain.setValueAtTime(v, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
-                osc.connect(gain); gain.connect(audioCtx.destination);
-                osc.start(); osc.stop(audioCtx.currentTime + duration);
-            }
-
-            function updateUI() {
-                const on = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5 10v4a2 2 0 002 2h2l5 5V3l-5 5H7a2 2 0 00-2 2z"/>`;
-                const off = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" clip-rule="evenodd"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>`;
-                const svg = volume === 0 ? off : on;
-                if (iconMain) iconMain.innerHTML = svg;
-                if (iconPopup) iconPopup.innerHTML = svg;
-                if (sliderEl) sliderEl.value = volume;
-            }
-
-            return {
-                playClick: () => playTone(600, 'sine', 0.1),
-                playTick: () => playTone(800, 'triangle', 0.05, -0.3),
-                setDOM: (mIcon, pIcon, slider) => { iconMain = mIcon; iconPopup = pIcon; sliderEl = slider; updateUI(); },
-                setVolume: (val) => { volume = parseFloat(val); if (volume > 0) previousVolume = volume; updateUI(); },
-                toggleMute: () => { volume = volume > 0 ? (previousVolume = volume, 0) : (previousVolume > 0 ? previousVolume : 0.5); updateUI(); }
-            };
-        })();
-        /* ════ ZONE E 끝 ════════════════════════════════════════════════════════ */
-
-
         /* ███████████████████████████████████████████████████████████████████████
            ████                                                               ████
            ████   ✏️  ZONE F — SIMULATION LOGIC (시뮬레이션 핵심 로직)         ████
@@ -1350,7 +1326,8 @@
 
         /* ── 색: 산화·환원 표시, 원소마다 한 가지 색 ── */
         /* 반응식 칠판(팝업)에 같은 그리기 함수를 쓰기 위해, 칠판이 열려 있을 때만 그 캔버스로 그린다 */
-        const mainCtx = ctx; let boardCtx = null; let eqHit = null;
+        const mainCtx = ctx;
+        let boardCtx = null;
         const COL = { ox: '#db2777', red: '#c2410c', text: '#1e293b', pen: '#2563eb', sub: '#475569', e: '#facc15', eLine: '#a16207' };
         const EL = {
             Cu: { r: 20, c: '#c8683a', t: '#ffffff' },
@@ -1363,13 +1340,13 @@
             Zn: { r: 20, c: '#6f86a3', t: '#ffffff' }
         };
 
-        /* 반응식 띠: role ox=산화되는 물질, red=환원되는 물질, oxP/redP=그 생성물 */
+        /* 반응식 띠: ox/red는 반응물, oxP/redP는 생성물 쪽의 화살표 도착점 */
         const EQ = {
             o0: [['2CuO', 'red'], [' + '], ['C', 'ox'], [' → '], ['2Cu', 'redP'], [' + '], ['CO₂', 'oxP']],
             o1: [['CuO', 'red'], [' + '], ['H₂', 'ox'], [' → '], ['Cu', 'redP'], [' + '], ['H₂O', 'oxP']],
-            o2: [['Fe₂O₃', 'red'], [' + '], ['3CO', 'ox'], [' → '], ['2Fe', 'redP'], [' + '], ['3CO₂', 'oxP']],
+            l4: [['Fe₂O₃', 'red'], [' + '], ['3CO', 'ox'], [' → '], ['2Fe', 'redP'], [' + '], ['3CO₂', 'oxP']],
             /* 드라이아이스 속 마그네슘 연소 (지도서 p.120 논술형 02) */
-            o3: [['2Mg', 'ox'], [' + '], ['CO₂', 'red'], [' → '], ['2MgO', 'oxP'], [' + '], ['C', 'redP']],
+            o2: [['2Mg', 'ox'], [' + '], ['CO₂', 'red'], [' → '], ['2MgO', 'oxP'], [' + '], ['C', 'redP']],
             e0: [['2Ag⁺', 'red'], [' + '], ['Cu', 'ox'], [' → '], ['2Ag', 'redP'], [' + '], ['Cu²⁺', 'oxP']],
             e1: [['2Mg', 'ox'], [' + '], ['O₂', 'red'], [' → '], ['2MgO'], [' ( '], ['2Mg²⁺', 'oxP'], [' + '], ['2O²⁻', 'redP'], [' )']],
             e2: [['Zn', 'ox'], [' + '], ['Cu²⁺', 'red'], [' → '], ['Zn²⁺', 'oxP'], [' + '], ['Cu', 'redP']],
@@ -1377,22 +1354,36 @@
             l0: [['6CO₂', 'red'], [' + '], ['6H₂O', 'ox'], [' → '], ['C₆H₁₂O₆', 'redP'], [' + '], ['6O₂', 'oxP']],
             l1: [['C₆H₁₂O₆', 'ox'], [' + '], ['6O₂', 'red'], [' → '], ['6CO₂', 'oxP'], [' + '], ['6H₂O', 'redP']],
             l2: [['CH₄', 'ox'], [' + '], ['2O₂', 'red'], [' → '], ['CO₂', 'oxP'], [' + '], ['2H₂O', 'redP']],
-            l3: [['4Fe', 'ox'], [' + '], ['3O₂', 'red'], [' → '], ['2Fe₂O₃', 'oxP redP']]
+            l3: [['4Fe', 'ox'], [' + '], ['3O₂', 'red'], [' → '], ['2'], ['Fe₂', 'oxP'], ['O₃', 'redP']]
         };
 
         /* 반응 완료 때 안내 상자 (교과서 p.40-45, 지도서 p.114, R 대조 결정) */
         const OBS = {
             o0: '검은색 산화 구리(II) 가루가 붉은색 구리 가루로 변한다.\n반응하지 않은 숯가루가 남는다.\n이산화 탄소가 발생하여 석회수가 뿌옇게 흐려진다.',
             o1: '검은색 산화 구리(II)가 붉은색 구리로 변한다.\n유리관의 차가운 쪽 안쪽에 물방울이 맺힌다.',
-            o2: '코크스가 산소와 결합하여 일산화 탄소가 생긴다.\n일산화 탄소가 산화 철(III)과 반응하여 철이 얻어진다.\n녹은 철이 아래쪽에 모인다.',
-            o3: '불이 붙은 마그네슘 리본이 드라이아이스 통 속에서도 계속 탄다.\n뚜껑을 열면 흰색 가루(산화 마그네슘)와 검은색 가루(탄소)가 생성되어 있다.',
+            l4: '용광로에서 생긴 일산화 탄소가 산화 철(Ⅲ)과 반응하여 철이 생성된다.',
+            o2: '불이 붙은 마그네슘 리본이 드라이아이스 통 속에서도 계속 탄다.\n뚜껑을 열면 흰색 가루(산화 마그네슘)와 검은색 가루(탄소)가 생성되어 있다.',
             e0: '구리줄 표면에 반짝이는 은백색의 은이 석출된다.\n무색의 수용액이 점점 푸른색으로 변한다.',
             e1: '마그네슘 리본이 매우 밝은 빛을 내며 타서 산화 마그네슘이 된다.',
             e2: '아연 표면에 붉은색 구리가 붙는다.\n푸른색 수용액의 색이 점점 옅어진다.',
             l0: '광합성 : 빛에너지가 화학 에너지로 전환된다.\n이산화 탄소에서 환원이 일어나고, 물에서 산화가 일어난다.',
             l1: '세포호흡 : 생명활동에 필요한 에너지를 얻는 반응이다.\n포도당에서 산화가 일어나고, 산소에서 환원이 일어난다.',
             l2: '액화천연가스의 주성분인 메테인이 완전 연소한다.\n이산화 탄소와 물이 생성되면서 열에너지가 발생한다.\n메테인에서 산화가 일어나고, 산소에서 환원이 일어난다.',
-            l3: '철(Fe)이 산소와 만나 서서히 산화되어 산화 철(III)(Fe₂O₃)이 된다.\n이 반응에서 환원 반응은 산소의 이동으로 설명하기 어렵다.'
+            l3: '철 표면에 적갈색 녹이 생긴다. 반응식과 모형은 녹의 생성을 산화 철(Ⅲ)의 생성으로 단순화한 것이다.'
+        };
+
+        const OUTCOME_NOTES = {
+            o0: '붉은색 구리가 생기고 석회수가 뿌옇게 변했습니다.',
+            o1: '붉은색 구리가 생기고 유리관 안에 물방울이 맺혔습니다.',
+            l4: '산화 철(Ⅲ)이 환원되어 철이 생겼습니다.',
+            o2: '흰색 산화 마그네슘과 검은색 탄소가 생겼습니다.',
+            e0: '구리줄에 은이 석출되고 용액이 푸르게 변했습니다.',
+            e1: '마그네슘이 밝은 빛을 내며 타서 흰색 산화 마그네슘이 생겼습니다.',
+            e2: '아연에 구리가 석출되고 용액의 푸른색이 옅어졌습니다.',
+            l0: '이산화 탄소와 물로부터 포도당과 산소가 생성됩니다.',
+            l1: '포도당과 산소가 반응해 이산화 탄소와 물이 생성됩니다.',
+            l2: '메테인이 타면서 이산화 탄소와 물이 생성됩니다.',
+            l3: '철 표면에 적갈색 녹이 생겼습니다.'
         };
 
         /* 입자·전자 모형 (기준 상자 400×240). t는 모형 시간 0~1, ch = [전 전하, 후 전하, 바뀌는 시각] */
@@ -1400,7 +1391,7 @@
         const MODELS = {
             /* 산소의 이동: 이온 결합 물질·금속은 결정 조각, 탄소는 낱개 원자, CO·H₂·CO₂·H₂O는 가로로 눕힌 낱개 분자 (00_input.md 사용자 지적·수정 2).
                결정의 O들이 각자 자기 짝으로 거의 동시에(조금씩 시차) 옮겨 가고, 남은 금속 원자가 모여 금속 결정이 된다. 전하는 쓰지 않는다.
-               꼬리표는 모형 위 띠에 같은 높이로 놓이므로 tags에는 x만 쓴다. */
+               입자 모형은 반응물에서 생성물로 바뀌는 방향을 보여 준다. */
             o0: {
                 rs: { Cu: 18, O: 14, C: 14 },
                 atoms: [
@@ -1414,7 +1405,6 @@
                     { el: 'O', at: [116, 136], to: [358, 150], t: [0.18, 0.73], via: [380, 250] }
                 ], electrons: [],
                 labels: [{ b: [100, 185, '산화 구리(II) (CuO)'], a: [100, 185, '구리 (Cu)'], t: 0.75 }, { b: [290, 185, '탄소 (C)'], a: [290, 185, '이산화 탄소 (CO₂)'], t: 0.75 }],
-                tags: { red: [100], ox: [290], y: 44 }
             },
             o1: {
                 rs: { Cu: 18, O: 14, H: 10 },
@@ -1429,9 +1419,8 @@
                     { el: 'O', at: [116, 136], to: [330, 144], t: [0.18, 0.73], via: [116, 250] }
                 ], electrons: [],
                 labels: [{ b: [100, 185, '산화 구리(II) (CuO)'], a: [100, 185, '구리 (Cu)'], t: 0.75 }, { b: [285, 185, '수소 (H₂)'], a: [285, 185, '물 (H₂O)'], t: 0.75 }],
-                tags: { red: [100], ox: [285], y: 40 }
             },
-            o2: {
+            l4: {
                 rs: { Fe: 17, O: 13, C: 14 },
                 atoms: [
                     /* Fe는 처음 결정 자리에 그대로 남고 O 자리만 빈다 */
@@ -1446,10 +1435,9 @@
                     { el: 'O', at: [108, 136], to: [318, 170], t: [0.25, 0.75], via: [130, 225] }
                 ], electrons: [],
                 labels: [{ b: [100, 205, '산화 철(III) (Fe₂O₃)'], a: [100, 205, '철 (Fe)'], t: 0.76 }, { b: [300, 205, '일산화 탄소 (CO)'], a: [300, 205, '이산화 탄소 (CO₂)'], t: 0.76 }],
-                tags: { red: [100], ox: [300], y: 30 }
             },
             /* 마그네슘 + 이산화 탄소 (o0의 거꾸로): CO₂ 2개의 O가 마그네슘 결정의 빈자리로 옮겨 가 Mg·O가 번갈아 놓인 MgO 결정이 되고, 탄소 원자가 남는다 */
-            o3: {
+            o2: {
                 rs: { Mg: 18, O: 14, C: 14 },
                 atoms: [
                     { el: 'Mg', at: [52, 104] }, { el: 'Mg', at: [116, 104] }, { el: 'Mg', at: [84, 136] }, { el: 'Mg', at: [148, 136] },
@@ -1460,34 +1448,38 @@
                     { el: 'O', at: [358, 150], to: [52, 136], t: [0.18, 0.73], via: [200, 236] }
                 ], electrons: [],
                 labels: [{ b: [100, 185, '마그네슘 (Mg)'], a: [100, 185, '산화 마그네슘 (MgO)'], t: 0.75 }, { b: [290, 185, '이산화 탄소 (CO₂)'], a: [290, 185, '탄소 (C)'], t: 0.75 }],
-                tags: { ox: [100], red: [290], y: 44 }
             },
-            e0: surfaceModel('Cu', 'Ag', 2, 'ag', '구리 (Cu) 결정'),
-            /* 마그네슘 결정 + 산소 분자 2개(가로 줄) → 전자 이동 → Mg²⁺·O²⁻가 번갈아 쌓인 산화 마그네슘 결정 (교과서 p.43) */
-            e1: {
-                rs: { Mg: 18, O: 13 },
-                atoms: [
-                    /* 반응물은 세로 가운데(120) 같은 높이에 왼쪽 Mg 결정·오른쪽 O₂ 2개, 생성물 MgO 결정은 상자 가운데(140~260, 100~140)로 모인다 (2026-11-17 사용자 수정) */
-                    { el: 'Mg', at: [50, 102], to: [140, 100], t: [0.6, 0.76], ch: ['', '2+', 0.04] },
-                    { el: 'Mg', at: [86, 102], to: [220, 100], t: [0.6, 0.76], ch: ['', '2+', 0.12] },
-                    { el: 'Mg', at: [50, 138], to: [180, 140], t: [0.6, 0.76], ch: ['', '2+', 0.2] },
-                    { el: 'Mg', at: [86, 138], to: [260, 140], t: [0.6, 0.76], ch: ['', '2+', 0.28] },
-                    { el: 'O', at: [284, 120], to: [180, 100], t: [0.76, 0.94], via: [240, 64], ch: ['', '2−', 0.34] },
-                    { el: 'O', at: [310, 120], to: [260, 100], t: [0.76, 0.94], via: [300, 76], ch: ['', '2−', 0.42] },
-                    { el: 'O', at: [346, 120], to: [220, 140], t: [0.76, 0.94], via: [292, 178], ch: ['', '2−', 0.5] },
-                    { el: 'O', at: [372, 120], to: [140, 140], t: [0.76, 0.94], via: [250, 206], ch: ['', '2−', 0.58] }
-                ],
-                electrons: [0, 1, 2, 3].flatMap(i => [0, 1].map(k => ({ from: i, to: 4 + i, t: [i * 0.08 + k * 0.04, i * 0.08 + k * 0.04 + 0.3], lift: 26 + 12 * k + 6 * (i % 2) }))),
-                labels: [{ b: [68, 172, '마그네슘 (Mg)'], a: [68, 172, '마그네슘 이온 (Mg²⁺)'], t: 0.3, end: 0.6 },
-                { b: [328, 172, '산소 (O₂)'], a: [328, 172, '산화 이온 (O²⁻)'], t: 0.58, end: 0.76 },
-                { b: [0, 0, ''], a: [200, 184, '산화 마그네슘 (MgO)'], t: 0.94 }],
-                /* 꼬리표는 생성물(MgO 결정) 바로 위에 함께 나온다 (두 꼬리표 높이는 같게) */
-                tags: { ox: [68], red: [328], y: 62, after: { t: 0.78, ox: [160], red: [240], y: 58 } }
-            },
-            e2: surfaceModel('Zn', 'Cu', 1, 'cu', '아연 (Zn) 결정'),
+            e0: surfaceModel('Cu', 'Ag', 2, 'ag', '구리'),
+            /* 전체 반응식의 반응비를 나타내는 산화 마그네슘 이온 모형 */
+            e1: (() => {
+                /* 전자가 도착하고 입자가 MgO 배열에 자리 잡는 순간에 전하를 표시한다. */
+                const productTime = 0.72;
+                const arrange = [0.48, productTime];
+                return {
+                    rs: { Mg: 23, O: 17 },
+                    atoms: [
+                        { el: 'Mg', at: [68, 100], to: [200, 88], t: arrange, arc: 30, ch: ['', '2+', productTime] },
+                        { el: 'Mg', at: [68, 149], to: [200, 152], t: arrange, arc: -30, ch: ['', '2+', productTime] },
+                        { el: 'O', at: [287, 120], to: [168, 120], t: arrange, ch: ['', '2−', productTime] },
+                        { el: 'O', at: [321, 120], to: [232, 120], t: arrange, ch: ['', '2−', productTime] }
+                    ],
+                    electrons: [
+                        { from: 0, to: 3, t: [0.23, productTime], lift: 70 },
+                        { from: 0, to: 3, t: [0.32, productTime], lift: 54 },
+                        { from: 1, to: 2, t: [0.18, productTime], lift: -20 },
+                        { from: 1, to: 2, t: [0.29, productTime], lift: -43 }
+                    ],
+                    labels: [
+                        { b: [68, 185, '마그네슘 (Mg)'], a: [0, 0, ''], t: arrange[0] },
+                        { b: [304, 172, '산소 (O₂)'], a: [0, 0, ''], t: arrange[0] },
+                        { b: [0, 0, ''], a: [200, 199, '산화 마그네슘 (MgO)'], t: productTime }
+                    ]
+                };
+            })(),
+            e2: surfaceModel('Zn', 'Cu', 1, 'cu', '아연'),
             /* 생활 속: 분자 재배열 모형 (mol). 같은 분자 여러 개는 가로 줄·격자로. 포도당은 한 덩어리(GLU) */
             l0: {   /* 광합성 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂ */
-                /* 위: 반응물(CO₂ 3×2, H₂O 3×2 나란히), 아래: 생성물(포도당, O₂ 3×2). 꼬리표는 반응물 묶음 바로 위 같은 높이 */
+                /* 위: 반응물(CO₂ 3×2, H₂O 3×2 나란히), 아래: 생성물(포도당, O₂ 3×2). */
                 mol: {
                     /* 분자 사이 간격은 원자 반지름(≈10.5) 이상: CO₂ 2열×3행(열 간격 85), H₂O·O₂ 3열×2행(열 간격 50·55) */
                     arrow: [200, 112, 200, 140],
@@ -1495,7 +1487,6 @@
                     prod: [['GLU', 110, 172], ...[168, 204].flatMap(y => [['O2', 245, y], ['O2', 300, y], ['O2', 355, y]])]
                 },
                 labels: [{ x: 97, y: 127, t: '6CO₂', side: 'r' }, { x: 300, y: 122, t: '6H₂O', side: 'r' }, { x: 110, y: 230, t: 'C₆H₁₂O₆', side: 'p' }, { x: 300, y: 230, t: '6O₂', side: 'p' }],
-                tags: { red: [97], ox: [300], y: 18 }
             },
             l1: {   /* 세포호흡 C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O */
                 mol: {
@@ -1504,7 +1495,6 @@
                     prod: [...[146, 178, 210].flatMap(y => [['CO2', 55, y], ['CO2', 140, y]]), ...[162, 200].flatMap(y => [['H2O', 250, y], ['H2O', 300, y], ['H2O', 350, y]])]
                 },
                 labels: [{ x: 110, y: 120, t: 'C₆H₁₂O₆', side: 'r' }, { x: 300, y: 120, t: '6O₂', side: 'r' }, { x: 97, y: 233, t: '6CO₂', side: 'p' }, { x: 300, y: 230, t: '6H₂O', side: 'p' }],
-                tags: { ox: [110], red: [300], y: 22 }
             },
             l2: {   /* 메테인의 연소 CH₄ + 2O₂ → CO₂ + 2H₂O */
                 mol: {
@@ -1514,29 +1504,44 @@
                     prod: [['CO2', 110, 178], ['H2O', 240, 176], ['H2O', 320, 176]]
                 },
                 labels: [{ x: 90, y: 112, t: 'CH₄', side: 'r' }, { x: 270, y: 104, t: '2O₂', side: 'r' }, { x: 110, y: 216, t: 'CO₂', side: 'p' }, { x: 280, y: 216, t: '2H₂O', side: 'p' }],
-                tags: { ox: [90], red: [270], y: 30 }
             },
-            /* 생활 속 ④ 철 녹: 철 결정 4개 + 산소 분자 3개(가로 줄) → 전자 이동 (Fe → Fe³⁺, O → O²⁻) → 산화 철(III) 결정 */
+            /* 철이 녹스는 반응을 산화 철(Ⅲ)의 생성으로 단순화한 모형 */
             l3: (() => {
-                /* 반응물(Fe 결정, O₂ 3개 가로 줄)은 위쪽에 나란히, 생성물 Fe₂O₃ 결정은 아래 (간격 40) */
-                const O0 = [[330, 88], [356, 88], [330, 120], [356, 120], [330, 152], [356, 152]];   /* O₂ 3개를 오른쪽에 세로로 (분자 사이 띄움), 세로 가운데 120 */
-                /* [목표 x, y, 경유 x, y] */
-                const OT = [[116, 100, 220, 62], [196, 100, 270, 66], [276, 100, 300, 104], [136, 140, 240, 180], [216, 140, 270, 176], [296, 140, 326, 160]];
-                const FeT = [[50, 102, 156, 100], [84, 102, 236, 100], [50, 136, 176, 140], [84, 136, 256, 140]];   /* 생성물 Fe₂O₃ 결정은 상자 가운데(100~140)로 모인다 (2026-11-17) */
-                const pairs = [[0, 0], [0, 0], [0, 1], [1, 1], [1, 2], [1, 2], [2, 3], [2, 3], [2, 4], [3, 4], [3, 5], [3, 5]];
-                const electrons = pairs.map(([f, o], k) => ({ from: f, to: 4 + o, t: [k * 0.035, k * 0.035 + 0.2], lift: 18 + 8 * (k % 3) }));
-                const arrive = o => Math.max(...electrons.filter(e => e.to === 4 + o).map(e => e.t[1]));
+                const productTime = 0.9;
+                const ironStart = 0.69, oxygenStart = 0.6;
+                const iron = [
+                    { at: [50, 102], to: [155, 102], via: [173, 17] },
+                    { at: [84, 102], to: [223, 102], via: [231, 17] },
+                    { at: [50, 138], to: [172, 138], via: [190, 223] },
+                    { at: [84, 138], to: [240, 138], via: [248, 223] }
+                ];
+                const oxygen = [
+                    { at: [330, 87], to: [121, 102], start: oxygenStart },
+                    { at: [356, 87], to: [189, 102], start: oxygenStart },
+                    { at: [330, 120], to: [138, 138], start: 0.62 },
+                    { at: [356, 120], to: [257, 102], start: 0.62 },
+                    { at: [330, 153], to: [206, 138], start: oxygenStart },
+                    { at: [356, 153], to: [274, 138], start: oxygenStart }
+                ];
+                /* 철 원자마다 전자 3개가 출발하고, 산소 원자마다 2개가 도착한다. */
+                const transfers = [
+                    [0, 4, 0.20, 53], [0, 4, 0.53, 63], [0, 5, 0.39, 52],
+                    [1, 5, 0.30, 34], [1, 7, 0.21, 63], [1, 7, 0.53, 45],
+                    [2, 6, 0.30, -76], [2, 6, 0.37, -23], [2, 8, 0.53, -77],
+                    [3, 8, 0.26, -41], [3, 9, 0.17, -61], [3, 9, 0.53, -55]
+                ];
                 return {
                     rs: { Fe: 17, O: 13 },
                     atoms: [
-                        ...FeT.map(([x, y, tx, ty], i) => ({ el: 'Fe', at: [x, y], to: [tx, ty], t: [0.62, 0.78], ch: ['', '3+', (3 * i + 2) * 0.035] })),
-                        ...O0.map(([x, y], o) => ({ el: 'O', at: [x, y], to: [OT[o][0], OT[o][1]], via: [OT[o][2], OT[o][3]], t: [0.78 + 0.02 * (o % 3), 0.96], ch: ['', '2−', arrive(o)] }))
+                        ...iron.map(a => ({ ...a, el: 'Fe', t: [ironStart, productTime], ch: ['', '3+', productTime] })),
+                        ...oxygen.map(({ at, to, start }) => ({ el: 'O', at, to, t: [start, productTime], ch: ['', '2−', productTime] }))
                     ],
-                    electrons,
-                    labels: [{ b: [67, 180, '철 (Fe)'], a: [67, 180, '철 이온 (Fe³⁺)'], t: 0.4, end: 0.62 },
-                    { b: [343, 180, '산소 (O₂)'], a: [343, 180, '산화 이온 (O²⁻)'], t: 0.6, end: 0.78 },
-                    { b: [0, 0, ''], a: [206, 182, '산화 철(III) (Fe₂O₃)'], t: 0.96 }],
-                    tags: { ox: [67], red: [343], y: 56, after: { t: 0.8, ox: [176], red: [256], y: 62 } }
+                    electrons: transfers.map(([from, to, start, lift]) => ({ from, to, t: [start, productTime], lift })),
+                    labels: [
+                        { b: [67, 180, '철 (Fe)'], a: [0, 0, ''], t: ironStart },
+                        { b: [343, 180, '산소 (O₂)'], a: [0, 0, ''], t: oxygenStart },
+                        { b: [0, 0, ''], a: [198, 182, '산화 철(Ⅲ) (Fe₂O₃)'], t: productTime }
+                    ]
                 };
             })()
         };
@@ -1557,7 +1562,7 @@
                     for (let k = 0; k < 3 - ratio; k++) electrons.push({ from: mi, to: ii, t: [w0 + j * 0.04 + k * 0.04, arrive], lift: 30 + 14 * k });
                 });
             });
-            return { sol, atoms, electrons, labels: [{ b: [200, 233, rowLabel], a: [200, 233, rowLabel], t: 0 }], tags: { ox: [80], red: [300], y: 16 } };
+            return { sol, atoms, electrons, labels: [{ b: [200, 233, rowLabel], a: [200, 233, rowLabel], t: 0 }] };
         }
 
         /* 포도당 C₆H₁₂O₆: 고리(O 1 + C 5) + C1~C4의 OH·H + C5의 H·CH₂OH (원자 수 C 6, H 12, O 6).
@@ -1588,6 +1593,7 @@
         function molShape(type, sc) {
             const r = 15 * sc, h = 10 * sc;
             if (type === 'CO2') return [['O', -2 * r, 0], ['C', 0, 0], ['O', 2 * r, 0]];
+            if (type === 'CO') return [['C', -r, 0], ['O', r, 0]];
             if (type === 'O2') return [['O', -r, 0], ['O', r, 0]];
             if (type === 'H2O') return [['O', 0, 0], ['H', -r * 0.95, r * 0.95], ['H', r * 0.95, r * 0.95]];
             if (type === 'CH4') return [['C', 0, 0], ['H', -(r + h) * 0.9, 0], ['H', (r + h) * 0.9, 0], ['H', 0, -(r + h) * 0.9], ['H', 0, (r + h) * 0.9]];
@@ -1608,9 +1614,11 @@
         const lp = () => simData.progress;
         const tagSub = () => SIM_CONFIG.tagText[key()] || SIM_CONFIG.tagText[simData.mode[0]];
         const modelTime = () => clamp((lp() - 0.04) / 0.8, 0, 1);   /* 앞뒤 빈 시간을 줄여 반응이 진행도 대부분을 채운다 (2026-11-17) */
+        // 전자 모형의 세 차례 석출과 비커 속 색·금속 변화를 같은 시점에 표시한다.
+        const surfaceChange = () => [0, 0.3, 0.6].reduce(
+            (total, offset) => total + smooth(offset + 0.1, offset + 0.3, modelTime()), 0) / 3;
         /* 산화·환원 꼬리표: 산소·전자의 이동은 산소·전자가 거의 다 옮겨 간 뒤(모형 시간 0.7, 생성물로 옮겨 가는 모형은 그때),
            생활 속 산화·환원은 반응이 시작되면 (2026-11-17 사용자 수정) */
-        const tagOn = M => M.tags.after ? modelTime() >= M.tags.after.t : simData.mode === 'life' ? lp() > 0.04 : modelTime() >= 0.7;
         const hasRole = (role, r) => !!role && role.split(' ').includes(r);
 
         function mixHex(a, b, t) {
@@ -1646,40 +1654,61 @@
             ctx.lineTo(x2 - Math.cos(a - 0.45) * hs, y2 - Math.sin(a - 0.45) * hs);
             ctx.lineTo(x2 - Math.cos(a + 0.45) * hs, y2 - Math.sin(a + 0.45) * hs); ctx.closePath(); ctx.fill();
         }
-        function haloText(t, x, y, col, ui) {
-            ctx.lineJoin = 'round'; ctx.lineWidth = 3.5 * ui; ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-            ctx.strokeText(t, x, y); ctx.fillStyle = col; ctx.fillText(t, x, y);
+        function measureChemicalText(text, paint) {
+            const parts = romanParts(text);
+            if (parts.length === 1) {
+                if (paint) paint(text, 0);
+                return ctx.measureText(text).width;
+            }
+            const mainFont = ctx.font;
+            const romanFont = mainFont.replace(/px .+$/, 'px "Times New Roman", Georgia, serif');
+            let width = 0;
+            const run = (part, face) => {
+                if (!part) return;
+                ctx.font = face;
+                if (paint) paint(part, width);
+                width += ctx.measureText(part).width;
+            };
+            parts.forEach((part, index) => {
+                if (index % 2) {
+                    run('(', mainFont); run(romanLetters(part), romanFont); run(')', mainFont);
+                } else {
+                    run(part, mainFont);
+                }
+            });
+            ctx.font = mainFont;
+            return width;
+        }
+        function haloText(t, x, y, col, ui, outline = 1.25) {
+            ctx.lineJoin = 'round'; ctx.lineWidth = outline * ui;
+            ctx.strokeStyle = col === '#ffffff' ? 'rgba(20,45,25,0.85)' : 'rgba(255,255,255,0.92)';
+            ctx.fillStyle = col;
+            measureChemicalText(t, (part, offset) => {
+                ctx.strokeText(part, x + offset, y);
+                ctx.fillText(part, x + offset, y);
+            });
         }
 
         /* ── 배치: 캔버스 크기에서 ui 배율 하나를 구해 모두 비례 ── */
         function computeLayout(w, h) {
-            const ui = clamp(Math.min(w / 1080, h / 700), 0.75, 1.5);
-            /* 작은 캔버스(휴대폰 세로·가로): 관찰 상자 숨김, 반응식 띠 한 줄, 여백 최소 → 장치·모형이 공간을 최대한 쓴다 */
-            const compact = h < 420 || w < 600;
-            /* top: 캔버스 위 상태 알림(위 16px + 높이 약 36px) 아래에서 시작 */
-            const pad = (compact ? 6 : 10) * ui, top = 60;
-            const eqH = compact ? 32 : 86 * ui;
-            const eq = { y: h - eqH - (compact ? 4 : 6), h: eqH, right: w - 124 };   /* 오른쪽 아래 초기화 버튼을 피함 */
-            const areaBot = eq.y - (compact ? 2 : 6 * ui), H = Math.max(40, areaBot - top);
-            const stacked = h > w * 0.95;
-            let app, model;
+            const ui = clamp(Math.min(w / 1080, h / 600), 0.75, 1.25);
+            const stacked = w < 600 && matchMedia('(orientation: portrait)').matches;
+            const compact = w < 600 || h < 360;
+            const pad = 10 * ui, top = 65, bottom = 84;
+            const H = Math.max(1, h - top - bottom);
             if (stacked) {
-                const ah = H * 0.56;
-                app = { x: pad, y: top, w: w - 2 * pad, h: ah };
-                model = { x: pad, y: top + ah + 4 * ui, w: w - 2 * pad, h: H - ah - 4 * ui };
-            } else {
-                const W = w - 3 * pad, aw = W * (compact ? 0.55 : 0.52);
-                app = { x: pad, y: top, w: aw, h: H };
-                model = { x: 2 * pad + aw, y: top, w: W - aw, h: H };
+                const ah = H * 0.54;
+                return { ui, compact, app: { x: pad, y: top, w: w - 2 * pad, h: ah },
+                    model: { x: pad, y: top + ah + pad, w: w - 2 * pad, h: H - ah - pad } };
             }
-            /* 오른쪽 아래 초기화 버튼(아래 16px + 높이 40px, 폭 약 120px)을 모형 상자가 덮지 않게 */
-            if (model.x + model.w > w - 130) model.h = Math.max(40, Math.min(model.y + model.h, h - 62) - model.y);
-            return { w, h, ui, eq, app, model, stacked, compact };
+            const W = w - 3 * pad, aw = W * 0.49;
+            return { ui, compact, app: { x: pad, y: top, w: aw, h: H },
+                model: { x: 2 * pad + aw, y: top, w: W - aw, h: H } };
         }
 
         /* ── 실험 장치 (기준 좌표로 그리고 상자에 맞춰 축소·확대) ── */
         let labelBuf = [];
-        const lab = (x, y, t, align = 'center', c) => labelBuf.push({ x, y, t, align, c });
+        const lab = (x, y, t, align = 'center', c, to, small = false) => labelBuf.push({ x, y, t, align, c, to, small });
         /* 띠 라벨: 그림 위('T')·아래('B') 빈 띠에 놓아 그림과 겹치지 않게 하고, to(기준 좌표)가 있으면 지시선으로 잇는다 */
         const blab = (band, x, t, to, c) => labelBuf.push({ band, x, t, to, c });
 
@@ -1808,7 +1837,7 @@
             drawClamp(140, 0, R, bl[0], bl[1]);
             ctx.restore();
             /* 석회수 비커: 유리 두께·수면 타원·그라데이션 */
-            const turb = smooth(0.15, 0.9, p);
+            const turb = smooth(0.29, 0.9, p);
             const wg = ctx.createLinearGradient(0, 186, 0, 254);
             wg.addColorStop(0, `rgba(219,234,254,${0.6 - 0.2 * turb})`); wg.addColorStop(1, `rgba(191,219,254,${0.75 - 0.25 * turb})`);
             ctx.fillStyle = wg; ctx.fillRect(298, 186, 74, 68);
@@ -1830,8 +1859,8 @@
             ctx.beginPath(); ctx.moveTo(302, 168); ctx.lineTo(302, 244); ctx.stroke();
             ctx.strokeStyle = 'rgba(100,116,139,0.6)'; ctx.lineWidth = 1;
             [200, 215, 230].forEach(y => { ctx.beginPath(); ctx.moveTo(362, y); ctx.lineTo(372, y); ctx.stroke(); });
+            drawTubeCarbonDioxide(p, [131, 130], [224, 144], [0.04, 0.2]);
             lab(110, 98, p >= 1 ? '구리 가루 + 남은 숯가루' : '산화 구리(II) + 숯가루');
-            lab(80, 267, '알코올램프');
             lab(380, 214, '석회수', 'left');
         }
 
@@ -1851,7 +1880,7 @@
                 ctx.lineWidth = 0.8; ctx.strokeStyle = '#64748b'; ctx.fillStyle = '#f8fafc';
                 for (let i = 0; i < 9; i++) {
                     const x = 48 + ((t * 50 + i * 14) % 116), y = cy - 4 + (i % 3) * 4;
-                    [-2.6, 2.6].forEach(dx => { ctx.beginPath(); ctx.arc(x + dx, y, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+                    [-1.9, 1.9].forEach(dx => { ctx.beginPath(); ctx.arc(x + dx, y, 1.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
                 }
             }
             const n = Math.floor(16 * smooth(0.3, 1, p));
@@ -1868,7 +1897,6 @@
             lab(20, 82, '수소');
             lab(210, 74, p >= 1 ? '구리' : '산화 구리(II)');
             if (p > 0.35) lab(352, 76, '물방울');
-            lab(170, 186, '알코올램프', 'right');
         }
 
         /* ③ 용광로: 위로 철광석·코크스·석회석, 아래로 뜨거운 공기 (교과서 p.45) */
@@ -1879,31 +1907,13 @@
             ctx.fillStyle = '#a8a29e'; ctx.fillRect(46, 214, 66, 11); ctx.fillRect(208, 214, 66, 11);
             path(); ctx.lineWidth = 14; ctx.strokeStyle = '#78716c'; ctx.lineJoin = 'round'; ctx.stroke();
             const g = ctx.createLinearGradient(0, 52, 0, 272);
-            /* 교과서 p.45 단면처럼 위는 어둡고 아래로 갈수록 붉게 달아오른다 */
-            g.addColorStop(0, '#292524'); g.addColorStop(0.55, on ? '#9a3412' : '#7f1d1d'); g.addColorStop(1, on ? '#f97316' : '#c2410c');
+            /* 어두운 상부와 붉게 달아오르는 하부 */
+            g.addColorStop(0, '#372b29');
+            g.addColorStop(0.49, '#5f3026');
+            g.addColorStop(0.66, on ? '#a6401f' : '#853121');
+            g.addColorStop(1, on ? '#f97316' : '#c2410c');
             path(); ctx.fillStyle = g; ctx.fill();
             ctx.save(); path(); ctx.clip();
-            /* 원료 층: 철광석(+석회석) 층과 코크스 층이 번갈아 쌓여 천천히 내려온다 */
-            const LH = 18, fall = t * 10, shift = fall % LH, base = Math.floor(fall / LH);
-            const ORE = ['#9a3412', '#7c2d12', '#b45309'], COKE = ['#1c1917', '#292524', '#44403c'], LIME = ['#e7e5e4', '#d6d3d1'];
-            for (let row = -2; row < 10; row++) {
-                const gi = row - base, ly = 50 + row * LH + shift, coke = ((gi % 2) + 2) % 2 === 1;
-                for (let j = 0; j < 13; j++) {
-                    const sd = gi * 31 + j * 7 + 1000, x = 94 + j * 10.5 + hr(sd) * 7, y = ly + (hr(sd + 5) - 0.5) * 9;
-                    if (y > 208 || y < 40) continue;
-                    const r = (coke ? 4.5 : 3.2) + hr(sd + 9) * (coke ? 3.5 : 3);
-                    const pal = coke ? COKE : (hr(sd + 13) < 0.3 ? LIME : ORE);
-                    ctx.globalAlpha = 1 - smooth(176, 208, y) * 0.8;   /* 아래 뜨거운 곳에서 녹아 사라진다 */
-                    ctx.fillStyle = pal[Math.floor(hr(sd + 17) * pal.length)];
-                    ctx.beginPath();
-                    for (let v = 0; v < 7; v++) {
-                        const a = v / 7 * Math.PI * 2 + hr(sd + 3), rr = r * (0.72 + 0.4 * hr(sd + 20 + v));
-                        v ? ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-                    }
-                    ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 0.8; ctx.stroke();
-                }
-            }
-            ctx.globalAlpha = 1;
             if (on) {
                 const gl = ctx.createRadialGradient(160, 219, 4, 160, 219, 62);
                 gl.addColorStop(0, 'rgba(253,186,116,0.85)'); gl.addColorStop(1, 'rgba(253,186,116,0)');
@@ -1931,7 +1941,6 @@
             drawArrow(36, 219, 100, 219, air, 3, 9); drawArrow(284, 219, 220, 219, air, 3, 9);
             drawArrow(160, 14, 160, 46, '#57534e', 3, 9);
             lab(160, 6, '철광석·코크스·석회석');
-            lab(118, 24, '기체', 'right');
             lab(74, 242, '뜨거운 공기');
             if (p > 0.05) lab(246, 262, '철', 'left');
         }
@@ -1960,7 +1969,7 @@
         /* ④ 비커(옆모습): 막대에 매단 구리줄+질산 은(교과서 p.42, p.66) / 아연+황산 구리(II)(지도서 p.114) */
         function drawBeaker(p, zinc) {
             const L0 = 70, R0 = 270, TOP = 56, BOT = 276, SURF = 96, cx = 170;
-            const a = zinc ? 0.48 - 0.36 * smooth(0.05, 1, p) : 0.02 + 0.4 * smooth(0.05, 1, p);
+            const change = surfaceChange(), a = zinc ? 0.48 - 0.36 * change : 0.02 + 0.4 * change;
             /* 비커 안 뒤쪽 벽 */
             const back = ctx.createLinearGradient(L0, 0, R0, 0);
             back.addColorStop(0, 'rgba(226,232,240,0.5)'); back.addColorStop(0.4, 'rgba(248,250,252,0.2)'); back.addColorStop(1, 'rgba(203,213,225,0.45)');
@@ -1976,13 +1985,7 @@
             const pts = shapePts(simData.shape, cx, 190, 0.8);
             const tp = pts.reduce((b, q) => q[1] < b[1] ? q : b, pts[0]);
             ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cx, 46); ctx.lineTo(tp[0], tp[1]); ctx.stroke();
-            drawMetal(pts, zinc, p, 1);
-            /* 지시선: 라벨 → 금속(가장 왼쪽 점), 석출물(가장 오른쪽 점) */
-            const leader = (x1, y1, x2, y2) => {
-                ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
-                ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-                ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.arc(x2, y2, 2, 0, Math.PI * 2); ctx.fill();
-            };
+            const deposit = drawMetal(pts, zinc, change, 1);
             /* 수면 아래가 용액 속에 잠겨 보이도록 앞쪽에 옅은 용액 층 */
             ctx.fillStyle = `rgba(37,99,235,${a * 0.18})`; ctx.fillRect(L0 + 2, SURF, R0 - L0 - 4, BOT - SURF - 2);
             ctx.beginPath(); ctx.ellipse(cx, SURF, (R0 - L0) / 2 - 2, 6, 0, 0, Math.PI * 2);
@@ -2005,37 +2008,70 @@
             ctx.fillStyle = rg; rrect(36, 41, 268, 10, 5); ctx.fill();
             ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1; ctx.stroke();
             ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, 48, 4, 0, Math.PI); ctx.stroke();
-            const lm = pts.reduce((b, q) => q[0] < b[0] ? q : b, pts[0]);
-            const rm = pts.reduce((b, q) => q[0] > b[0] ? q : b, pts[0]);
-            leader(36, 160, lm[0] - 4, lm[1]);
-            lab(30, 150, zinc ? '아연' : '구리줄');
-            if (p > 0.3) {
-                leader(306, 168, rm[0] + 10, rm[1]);
-                lab(312, 158, zinc ? '석출된 구리' : '석출된 은');
-            }
-            lab(306, 34, '막대');
+            const wire = pts[Math.round((pts.length - 1) * 0.12)];
+            lab(wire[0] - 22, wire[1] - 15, zinc ? '아연' : '구리', 'right', undefined, wire);
+            if (deposit) lab(deposit[0] + 25, deposit[1] + 13, zinc ? '구리' : '은', 'left', undefined, deposit);
             lab(170, 286, zinc ? '황산 구리(II) 수용액' : '질산 은 수용액');
         }
 
         /* ⑤ 마그네슘의 연소: 집게로 잡은 리본을 가열 (교과서 p.43) */
+        function drawBurningRibbon(at, front, halfWidth) {
+            const normalAt = u => {
+                const a = at(Math.max(0, u - 0.01)), b = at(Math.min(1, u + 0.01));
+                const dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx, dy);
+                return [-dy / length, dx / length];
+            };
+            const drawSection = (start, end, matte) => {
+                if (end - start < 0.015) return;
+                const steps = Math.max(3, Math.ceil((end - start) * 36));
+                const edge = side => Array.from({ length: steps + 1 }, (_, i) => {
+                    const u = lerp(start, end, i / steps), [x, y] = at(u), [nx, ny] = normalAt(u);
+                    const width = halfWidth * (matte ? 0.88 + 0.22 * hr(Math.round(u * 100) + side * 21) : 1);
+                    return [x + side * nx * width, y + side * ny * width];
+                });
+                const outline = [...edge(1), ...edge(-1).reverse()];
+                ctx.beginPath(); ctx.moveTo(...outline[0]);
+                outline.slice(1).forEach(point => ctx.lineTo(...point)); ctx.closePath();
+                if (matte) {
+                    ctx.fillStyle = '#fbfbf9';
+                    ctx.strokeStyle = '#a8a8a5';
+                } else {
+                    const middle = (start + end) / 2, [x, y] = at(middle), [nx, ny] = normalAt(middle);
+                    const light = ctx.createLinearGradient(x - nx * halfWidth, y - ny * halfWidth, x + nx * halfWidth, y + ny * halfWidth);
+                    light.addColorStop(0, '#737d89');
+                    light.addColorStop(0.32, '#e1e7ec');
+                    light.addColorStop(0.43, '#ffffff');
+                    light.addColorStop(0.62, '#c5cdd5');
+                    light.addColorStop(1, '#89939d');
+                    ctx.fillStyle = light;
+                    ctx.strokeStyle = '#697581';
+                }
+                ctx.lineWidth = Math.max(0.8, halfWidth * 0.18);
+                ctx.fill(); ctx.stroke();
+                if (!matte) return;
+                ctx.fillStyle = '#dededb';
+                for (let u = start + 0.035; u < end - 0.015; u += 0.062) {
+                    const [x, y] = at(u), [nx, ny] = normalAt(u);
+                    const offset = (hr(Math.round(u * 100)) - 0.5) * halfWidth;
+                    ctx.beginPath();
+                    ctx.arc(x + nx * offset, y + ny * offset, halfWidth * 0.16, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            };
+            drawSection(front, 1, false);
+            drawSection(0, front, true);
+        }
+
         function drawMg(p) {
             const on = isRun() && p < 1, t = simData.time;
             const g = ctx.createLinearGradient(0, 0, 0, 270);
             g.addColorStop(0, '#e2e8f0'); g.addColorStop(1, '#cbd5e1');
             rrect(6, 6, 348, 252, 14); ctx.fillStyle = g; ctx.fill();
             drawLamp(95, 255, on, t);
-            const xb = 72 + 140 * smooth(0, 1, p);
-            /* 탄 자리에 남는 흰 산화 마그네슘 가루: 반응 뒤에도 남아 장면이 비지 않게 두껍게 */
-            for (let x = 70; x < xb; x += 4) {
-                const k = (x - 70) / 4, sag = Math.min(14, (xb - x) * 0.06);
-                [[0, 6.5, 5], [6, 5, 4]].forEach(([dy, rx, ry], j) => {
-                    const y = 150 + dy + 3 * Math.sin(k * 1.7 + j) + sag;
-                    ctx.beginPath(); ctx.ellipse(x + j * 2, y, rx + 1.8 * hr(k + j * 50), ry + 1.2 * hr(k + 4 + j * 50), 0, 0, Math.PI * 2);
-                    ctx.fillStyle = j ? '#f4f4f5' : '#fafafa'; ctx.fill(); ctx.strokeStyle = '#a1a1aa'; ctx.lineWidth = 0.8; ctx.stroke();
-                });
-            }
-            ctx.fillStyle = '#9ca3af'; ctx.fillRect(xb, 147.5, Math.max(0, 222 - xb), 5);
-            ctx.fillStyle = '#e5e7eb'; ctx.fillRect(xb, 148, Math.max(0, 222 - xb), 1.5);
+            const front = smooth(0.06, 0.9, p);
+            const ribbon = u => [72 + 145 * u, 150];
+            const [xb] = ribbon(front);
+            drawBurningRibbon(ribbon, front, 4);
             ctx.strokeStyle = '#4b5563'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
             ctx.beginPath(); ctx.moveTo(212, 146); ctx.lineTo(258, 146); ctx.lineTo(345, 116); ctx.stroke();
             ctx.beginPath(); ctx.moveTo(212, 154); ctx.lineTo(258, 154); ctx.lineTo(345, 184); ctx.stroke();
@@ -2051,71 +2087,208 @@
                     ctx.beginPath(); ctx.moveTo(xb + Math.cos(a) * 12, 150 + Math.sin(a) * 12); ctx.lineTo(xb + Math.cos(a) * r * 0.9, 150 + Math.sin(a) * r * 0.9); ctx.stroke();
                 }
             }
-            lab(310, 100, '집게');
-            if (p < 0.9) lab(170, 180, '마그네슘 리본');
-            if (p > 0.2) lab(105, 124, '산화 마그네슘');
-            lab(95, 270, '알코올램프');
+            showOxygenNearRibbon(p, [291, 72], [xb + 9, 144]);
+            if (front < 0.65) lab(170, 180, '마그네슘 리본');
+            if (p >= 0.9) lab(240, 135, '산화 마그네슘', 'left', undefined, ribbon(0.7));
         }
 
-        /* ⑥ 광합성·세포호흡 순환 (교과서 p.44): 왼쪽 잎(엽록체) ↔ 오른쪽 마이토콘드리아.
-           위 화살표: 포도당·산소 → 마이토콘드리아, 아래 화살표: 이산화 탄소·물 → 잎 */
-        function drawCycle(p) {
-            const photo = key() === 'l0', run = isRun(), t = simData.time;   /* 고른 반응 쪽 그림·화살표를 강조 */
-            /* 해와 빛 */
-            ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(52, 40, 17, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.stroke();
-            for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(52 + Math.cos(a) * 22, 40 + Math.sin(a) * 22); ctx.lineTo(52 + Math.cos(a) * 29, 40 + Math.sin(a) * 29); ctx.stroke(); }
-            drawArrow(72, 58, 96, 92, photo ? '#f59e0b' : 'rgba(245,158,11,0.4)', 2.5, 8);
-            /* 잎 */
-            const leafGlow = photo ? 0.35 + 0.65 * Math.min(1, p * 3) : 0.25;
-            if (photo) { const gl = ctx.createRadialGradient(120, 150, 10, 120, 150, 95); gl.addColorStop(0, `rgba(134,239,172,${0.55 * leafGlow})`); gl.addColorStop(1, 'rgba(134,239,172,0)'); ctx.fillStyle = gl; ctx.fillRect(20, 50, 200, 200); }
-            if (imgOk('leaf')) ctx.drawImage(IMG.leaf, 46, 76, 148, 150);
-            else {
-            ctx.save(); ctx.translate(120, 150); ctx.rotate(-0.35);
-            const leaf = () => { ctx.beginPath(); ctx.moveTo(-72, 0); ctx.bezierCurveTo(-40, -50, 40, -50, 72, 0); ctx.bezierCurveTo(40, 50, -40, 50, -72, 0); ctx.closePath(); };
-            const lg = ctx.createLinearGradient(0, -40, 0, 40); lg.addColorStop(0, '#4ade80'); lg.addColorStop(1, '#15803d');
-            leaf(); ctx.fillStyle = lg; ctx.fill(); ctx.strokeStyle = '#166534'; ctx.lineWidth = 2; ctx.stroke();
-            ctx.strokeStyle = 'rgba(220,252,231,0.85)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-72, 0); ctx.lineTo(66, 0); ctx.stroke();
-            [-40, -10, 20].forEach(x => { ctx.beginPath(); ctx.moveTo(x, 0); ctx.quadraticCurveTo(x + 12, -12, x + 22, -24); ctx.moveTo(x, 0); ctx.quadraticCurveTo(x + 12, 12, x + 22, 24); ctx.stroke(); });
-            ctx.fillStyle = '#065f46';   /* 엽록체 */
-            [[-44, -14], [-20, 16], [6, -18], [30, 14], [-56, 10], [44, -10]].forEach(([x, y]) => { ctx.beginPath(); ctx.ellipse(x, y, 6, 3.5, 0.4, 0, Math.PI * 2); ctx.fill(); });
-            ctx.restore();
-            ctx.strokeStyle = '#166534'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(56, 172); ctx.quadraticCurveTo(44, 196, 40, 216); ctx.stroke();
-            }
-            /* 마이토콘드리아 */
-            if (!photo) { const gm = ctx.createRadialGradient(330, 150, 10, 330, 150, 95); gm.addColorStop(0, `rgba(253,186,116,${0.6 * Math.min(1, p * 3)})`); gm.addColorStop(1, 'rgba(253,186,116,0)'); ctx.fillStyle = gm; ctx.fillRect(230, 50, 200, 200); }
-            if (imgOk('mitochondrion')) ctx.drawImage(IMG.mitochondrion, 258, 99, 144, 105);
-            else {
-            const mg = ctx.createLinearGradient(0, 118, 0, 182); mg.addColorStop(0, '#fed7aa'); mg.addColorStop(1, '#fb923c');
-            ctx.beginPath(); ctx.ellipse(330, 150, 70, 34, 0, 0, Math.PI * 2); ctx.fillStyle = mg; ctx.fill(); ctx.strokeStyle = '#c2410c'; ctx.lineWidth = 2.5; ctx.stroke();
-            ctx.beginPath(); ctx.ellipse(330, 150, 62, 27, 0, 0, Math.PI * 2); ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 1.5; ctx.stroke();
-            ctx.strokeStyle = '#c2410c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(272, 150);
-            for (let i = 0; i < 8; i++) { const x = 280 + i * 13; ctx.lineTo(x, i % 2 ? 128 : 172); ctx.lineTo(x + 6, 150); }
-            ctx.stroke();
-            ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(310, 130, 26, 5, -0.15, 0, Math.PI * 2); ctx.fill();
-            }
-            /* 순환 화살표: 위(광합성 생성물 → 마이토콘드리아), 아래(세포호흡 생성물 → 잎) */
-            const arc = (x0, y0, cx, cy, x1, y1, on, col) => {
-                ctx.strokeStyle = on ? col : 'rgba(148,163,184,0.6)'; ctx.lineWidth = on ? 4 : 3; ctx.lineCap = 'round';
-                ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke();
-                const a = Math.atan2(y1 - cy, x1 - cx);
-                ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - Math.cos(a - 0.45) * 12, y1 - Math.sin(a - 0.45) * 12); ctx.lineTo(x1 - Math.cos(a + 0.45) * 12, y1 - Math.sin(a + 0.45) * 12); ctx.closePath(); ctx.fill();
-                if (on && run) for (let i = 0; i < 4; i++) {
-                    const u = (t * 0.45 + i / 4) % 1, x = (1 - u) * (1 - u) * x0 + 2 * u * (1 - u) * cx + u * u * x1, y = (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * cy + u * u * y1;
-                    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.stroke();
-                }
+        /* 장소를 보여 주는 그림과 전체 반응 모형을 나란히 관찰한다. */
+        const sceneMaterialNames = { CO2: '이산화 탄소', H2O: '물', O2: '산소', GLU: '포도당' };
+
+        function drawSmallMolecule(type, x, y, opacity = 1, size = 1, drift = true) {
+            if (opacity < 0.12) return;
+            ctx.save();
+            ctx.globalAlpha = opacity;
+            ctx.translate(x + (drift ? 1.6 * Math.sin(simData.time * 1.8 + x) : 0), y);
+            ctx.scale(size, size);
+            const atom = (el, dx, dy, radius) => {
+                ctx.beginPath(); ctx.arc(dx, dy, radius, 0, Math.PI * 2);
+                ctx.fillStyle = EL[el].c; ctx.fill();
+                ctx.strokeStyle = mixHex(EL[el].c, '#334155', 0.28);
+                ctx.lineWidth = 0.7; ctx.stroke();
             };
-            arc(176, 104, 230, 50, 282, 108, photo, '#16a34a');
-            arc(284, 192, 230, 252, 172, 198, !photo, '#ea580c');
-            lab(230, 60, '포도당·산소');
-            lab(230, 236, '이산화 탄소·물');
-            lab(52, 76, '빛');
-            lab(120, 214, '식물 잎(엽록체)');
-            lab(330, 200, '마이토콘드리아');
-            lab(photo ? 120 : 330, 16, photo ? '광합성' : '세포호흡', 'center', photo ? '#15803d' : '#c2410c');
+            if (type === 'GLU') {
+                const pts = GLU_SHAPE.pts.map(([el, dx, dy]) => [el, dx * 0.36, dy * 0.36]);
+                ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.8;
+                ctx.beginPath();
+                GLU_SHAPE.bonds.forEach(([a, b]) => {
+                    ctx.moveTo(pts[a][1], pts[a][2]); ctx.lineTo(pts[b][1], pts[b][2]);
+                });
+                ctx.stroke();
+                pts.forEach(([el, dx, dy]) => atom(el, dx, dy, el === 'H' ? 1.4 : 2.5));
+            } else {
+                molShape(type, 0.29).forEach(([el, dx, dy]) => atom(el, dx, dy, EL[el].r * 0.29));
+            }
+            ctx.restore();
+        }
+
+        function drawSceneMaterial(type, x, y, opacity = 1, color = '#475569') {
+            if (opacity < 0.12) return;
+            drawSmallMolecule(type, x, y, opacity);
+            lab(x, y + (type === 'GLU' ? 20 : 16), sceneMaterialNames[type], 'center', color, undefined, true);
+        }
+
+        function drawGasStream(type, from, to, progress, options = {}) {
+            const { count = 3, spread = 7, size = 0.68, rate = 2.8, seeded = true, cover, opacity = 0.87 } = options;
+            const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
+            for (let i = 0; i < count; i++) {
+                const elapsed = progress * rate + (seeded ? (i + 0.35) / count : -i / count);
+                if (elapsed < 0) continue;
+                const u = elapsed % 1;
+                const offset = (hr(i + 73) - 0.5) * spread;
+                const x = lerp(from[0], to[0], u) - Math.sin(angle) * offset;
+                const y = lerp(from[1], to[1], u) + Math.cos(angle) * offset;
+                const visible = cover ? 1 - smooth(cover[0] - 0.028, cover[0], u) *
+                    (1 - smooth(cover[1], cover[1] + 0.028, u)) : 1;
+                const alpha = opacity * visible * smooth(0, 0.085, u) * (1 - smooth(0.88, 1, u));
+                drawSmallMolecule(type, x, y, alpha, size, false);
+            }
+        }
+
+        function drawTubeCarbonDioxide(p, from, exit, cover) {
+            if (p <= 0.08 || p >= 1) return;
+            drawGasStream('CO2', from, exit, p - 0.08, {
+                count: 4, spread: 2, rate: 5.3, seeded: false, cover,
+                opacity: 0.88 * (1 - smooth(0.92, 1, p))
+            });
+        }
+
+        function showOxygenNearRibbon(p, source, ribbon) {
+            if (p >= 0.88) return;
+            drawGasStream('O2', source, ribbon, p, { spread: 9 });
+        }
+
+        function showDryIceGas(p, x, y, rx, ry) {
+            if (p >= 0.08) return;
+            const opacity = 0.68 * (1 - smooth(0.04, 0.08, p));
+            const offsets = [[-0.8, -0.35], [-0.57, -0.83], [-0.3, 0.27], [-0.02, -0.66], [0.32, 0.32], [0.59, -0.64], [0.83, -0.02]];
+            offsets.forEach(([dx, dy]) => drawSmallMolecule('CO2', x + dx * rx, y + dy * ry, opacity, 0.65));
+        }
+
+        function drawSceneFlow(from, to, color, phase, opacity = 1) {
+            if (opacity < 0.12) return;
+            ctx.save();
+            ctx.globalAlpha = opacity * 0.92;
+            drawArrow(...from, ...to, color, 1.9, 6);
+            if (phase > 0 && phase < 1) {
+                ctx.globalAlpha = opacity;
+                for (let i = 0; i < 2; i++) {
+                    const u = (phase * 4 + i * 0.5) % 1;
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.arc(lerp(from[0], to[0], u), lerp(from[1], to[1], u), 2.6, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.restore();
+        }
+
+        /* 광합성 장면은 잎을 기준으로 반응물의 공급과 생성물의 위치를 나타낸다. */
+        function drawPhotosynthesis(p) {
+            const formed = smooth(0.4, 0.84, p);
+            ctx.fillStyle = '#fcd34d'; ctx.beginPath(); ctx.arc(60, 40, 17, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+            for (let i = 0; i < 8; i++) {
+                const a = i * Math.PI / 4;
+                ctx.beginPath();
+                ctx.moveTo(60 + Math.cos(a) * 22, 40 + Math.sin(a) * 22);
+                ctx.lineTo(60 + Math.cos(a) * 29, 40 + Math.sin(a) * 29);
+                ctx.stroke();
+            }
+            if (imgOk('leaf')) {
+                ctx.drawImage(IMG.leaf, 131, 40, 156, 158);
+            } else {
+                ctx.fillStyle = '#3b963d'; ctx.beginPath();
+                ctx.moveTo(134, 193); ctx.bezierCurveTo(114, 106, 190, 67, 284, 45);
+                ctx.bezierCurveTo(273, 136, 218, 187, 134, 193); ctx.fill();
+                ctx.strokeStyle = '#d9f99d'; ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.moveTo(134, 193); ctx.lineTo(265, 60); ctx.stroke();
+            }
+            lab(60, 79, '빛에너지', 'center', '#a16207', undefined, true);
+            drawSceneFlow([93, 52], [164, 94], '#d97706', p);
+            drawSceneFlow([117, 122], [154, 122], '#243c54', 0);
+            drawSceneFlow([156, 167], [179, 145], '#b7edff', 0);
+            drawSceneFlow([267, 94], [288, 82], '#58738b', 0, formed);
+            drawSceneMaterial('CO2', 100, 121);
+            drawSceneMaterial('H2O', 150, 173);
+            drawSceneMaterial('GLU', 217, 120, formed, '#ffffff');
+            drawSceneMaterial('O2', 303, 79, formed);
+        }
+
+        /* 포도당은 세포질에 표시하고 산소가 이용되는 위치를 따로 나타낸다. */
+        function drawCellularRespiration(p) {
+            const formed = smooth(0.4, 0.84, p);
+            ctx.save();
+            ctx.translate(200, 121); ctx.scale(200, 117);
+            const tint = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+            tint.addColorStop(0, 'rgba(224,239,246,0.78)');
+            tint.addColorStop(0.52, 'rgba(224,239,246,0.56)');
+            tint.addColorStop(1, 'rgba(224,239,246,0)');
+            ctx.fillStyle = tint; ctx.fillRect(-1, -1, 2, 2);
+            ctx.restore();
+            if (imgOk('mitochondrion')) {
+                ctx.drawImage(IMG.mitochondrion, 143, 64, 163, 119);
+            } else {
+                ctx.fillStyle = '#fed7aa'; ctx.strokeStyle = '#c2410c'; ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.ellipse(224, 123, 74, 38, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(160, 123);
+                for (let i = 0; i < 8; i++) ctx.lineTo(170 + i * 16, i % 2 ? 107 : 140);
+                ctx.lineTo(287, 123); ctx.stroke();
+            }
+            lab(78, 193, '세포질', 'center', '#475569', undefined, true);
+            drawSceneFlow([121, 92], [153, 110], '#58738b', 0);
+            drawSceneFlow([283, 100], [306, 85], '#58738b', 0, formed);
+            drawSceneFlow([285, 137], [311, 148], '#58738b', 0, formed);
+            drawSceneMaterial('O2', 108, 91);
+            drawSceneMaterial('GLU', 101, 148);
+            drawSceneMaterial('CO2', 325, 82, formed);
+            drawSceneMaterial('H2O', 326, 148, formed);
+            lab(225, 188, '미토콘드리아', 'center', '#475569', undefined, true);
         }
 
         /* ⑦ 메테인의 연소 (교과서 p.45): 가스레인지 버너의 가스 불꽃 */
+        function drawBurnerFuel(p, portAt, scale = 1) {
+            if (p <= 0 || p >= 1) return;
+            const frontPortCount = 5;
+            for (let i = 0; i < frontPortCount; i++) {
+                const angle = (i + 0.5) * Math.PI / frontPortCount;
+                const [x, y] = portAt(angle);
+                const u = (p * 5 + i / frontPortCount) % 1;
+                const alpha = 0.9 * smooth(0, 0.13, u) * (1 - smooth(0.59, 0.94, u));
+                drawSmallMolecule('CH4', x, y - 24 * scale * u, alpha, 1.1 * scale, false);
+            }
+        }
+
+        function drawCombustionOxygen(p, center, rim, scale = 1) {
+            if (p >= 1) return;
+            const oxygen = [center + 155 * scale, rim - 58 * scale];
+            if (!p) {
+                drawSmallMolecule('O2', ...oxygen, 0.82);
+                return;
+            }
+            for (let i = 0; i < 3; i++) {
+                const u = (p * 5 + i / 3) % 1;
+                const alpha = 0.88 * (1 - smooth(0.62, 1, u));
+                drawSmallMolecule('O2', lerp(oxygen[0], center + 65 * scale, u),
+                    lerp(oxygen[1] + (i - 1) * 8 * scale, rim - 26 * scale, u), alpha);
+            }
+        }
+
+        function drawCombustionProducts(p, center, flameTop, spread) {
+            if (p <= 0.07) return;
+            for (let i = 0; i < 15; i++) {
+                const start = 0.075 + Math.floor(i / 3) * 0.124 + (i % 3) * 0.021;
+                const travel = clamp((p - start) / 0.64, 0, 1);
+                if (!travel || travel >= 1) continue;
+                const lift = Math.sqrt(travel);
+                const direction = (i % 2 ? 1 : -1) * (0.25 + 0.75 * hr(i + 101));
+                const x = center + direction * spread * (0.2 + lift * 0.8);
+                const y = flameTop - lift * (84 + hr(i + 227) * 25);
+                const alpha = smooth(0, 0.13, travel) * (1 - smooth(0.72, 1, travel)) * 0.84;
+                drawSmallMolecule(i % 3 === 0 ? 'CO2' : 'H2O', x, y, alpha);
+            }
+        }
+
         function drawBurner(p) {
             const on = isRun() && p < 1, t = simData.time;
             /* 상판·손잡이 */
@@ -2132,25 +2305,19 @@
             ctx.fillStyle = bg; ctx.beginPath(); ctx.ellipse(180, 154, 58, 8, 0, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = '#3f3f46'; ctx.lineWidth = 1.2; ctx.stroke();
             /* 가스 불꽃 고리 */
+            const portAt = a => [180 + Math.cos(a) * 54, 152 + Math.sin(a) * 7];
             if (on) {
                 for (let i = 0; i < 16; i++) {
-                    const a = i / 16 * Math.PI * 2, x = 180 + Math.cos(a) * 54, y = 152 + Math.sin(a) * 7, fh = 20 + 4 * Math.sin(t * 20 + i * 1.7);
+                    const [x, y] = portAt(i / 16 * Math.PI * 2);
+                    const fh = 20 + 4 * Math.sin(t * 20 + i * 1.7);
                     const fg = ctx.createLinearGradient(x, y, x, y - fh);
                     fg.addColorStop(0, 'rgba(30,64,175,0.95)'); fg.addColorStop(0.6, 'rgba(96,165,250,0.8)'); fg.addColorStop(1, 'rgba(191,219,254,0.05)');
                     ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.quadraticCurveTo(x - 4, y - fh * 0.6, x, y - fh); ctx.quadraticCurveTo(x + 4, y - fh * 0.6, x + 5, y); ctx.closePath(); ctx.fill();
                 }
-                ctx.strokeStyle = 'rgba(251,146,60,0.55)'; ctx.lineWidth = 2;   /* 열 */
-                for (let i = 0; i < 5; i++) {
-                    const x = 130 + i * 25, ph = t * 6 + i;
-                    ctx.beginPath(); for (let y = 120; y >= 50; y -= 5) { const xx = x + Math.sin(y * 0.12 + ph) * 4; y === 120 ? ctx.moveTo(xx, y) : ctx.lineTo(xx, y); } ctx.stroke();
-                }
             }
-            const out = on ? 1 : smooth(0, 0.2, p) * 0.6;
-            if (out > 0.05) { drawArrow(270, 110, 300, 60, `rgba(100,116,139,${out})`, 2.5, 8); lab(300, 46, '이산화 탄소 + 물'); }
-            drawArrow(34, 118, 104, 148, '#64748b', 2.5, 8);
-            lab(48, 104, '메테인 + 산소');
-            lab(180, 222, '가스레인지 버너');
-            if (on) lab(180, 40, '열', 'center', '#c2410c');
+            drawBurnerFuel(p, portAt);
+            drawCombustionOxygen(p, 180, 145, 0.74);
+            drawCombustionProducts(p, 180, 125, 111);
         }
 
         /* ⑧ 철이 녹스는 반응 (교과서 p.41-42): 공기 중의 철못에 붉은 녹이 번진다 */
@@ -2180,10 +2347,7 @@
                 ctx.beginPath(); for (let v = 0; v < 7; v++) { const a = v / 7 * Math.PI * 2, rr = r * (0.7 + 0.4 * hr(i * 7 + v)); v ? ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill();
             }
             ctx.globalAlpha = 1; ctx.restore();
-            const leader = (x1, y1, x2, y2) => { ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.arc(x2, y2, 2, 0, Math.PI * 2); ctx.fill(); };
-            leader(90, 140, 100, 108); lab(80, 150, '철못 (철)');
-            if (k > 0.25) { leader(260, 140, 250, 106); lab(270, 150, '녹 (산화 철(III))'); }
-            lab(200, 18, '공기 중의 산소');
+            if (k > 0.25) lab(270, 150, '녹', 'center', undefined, [250, 106]);
         }
 
         /* ── 삽화 이미지 (01_spec.json media, ./contents/ 상대경로). 다 불러오기 전·실패 시에는 코드 그림으로 그린다 ── */
@@ -2191,7 +2355,7 @@
         [['apparatus_tube_heat', './contents/apparatus_tube_heat.webp'], ['apparatus_h2_tube', './contents/apparatus_h2_tube.webp'],
         ['gas_burner', './contents/gas_burner.webp'], ['iron_nail', './contents/iron_nail.webp'],
         ['leaf', './contents/leaf.webp'], ['mitochondrion', './contents/mitochondrion.webp'],
-        ['beaker_rod', './contents/beaker_rod.webp'], ['blast_furnace', './contents/blast_furnace.webp'], ['tongs_lamp', './contents/tongs_lamp.webp'],
+        ['beaker_rod', './contents/beaker_rod.webp'], ['blast_furnace', './contents/blast_furnace_zones.webp'], ['tongs_lamp', './contents/tongs_lamp.webp'],
         ['dryice_base', './contents/dryice_base.webp'], ['dryice_lid', './contents/dryice_lid.webp']].forEach(([n, src]) => {
             const im = new Image();
             im.onload = () => { IMG[n] = im; draw(); };
@@ -2206,9 +2370,9 @@
             ctx.restore();
         }
         function leaderLine(x1, y1, x2, y2) {
-            ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+            ctx.strokeStyle = '#526374'; ctx.lineWidth = 1; ctx.lineCap = 'round';
             ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-            ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.arc(x2, y2, 2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#526374'; ctx.beginPath(); ctx.arc(x2, y2, 1.65, 0, Math.PI * 2); ctx.fill();
         }
 
         /* ① 이미지판: 시험관 안 가루 더미·남은 숯, 심지 끝 불꽃, 기포와 석회수 흐림만 코드로 얹는다 (이미지 1000×562) */
@@ -2220,11 +2384,11 @@
                 drawPile(-25, 235, 24, 19, smooth(0.05, 0.95, p), 11, true, 2.4);
                 ctx.restore();
                 if (on) { ctx.save(); ctx.translate(108, 286); ctx.scale(1.9, 1.9); drawFlame(0, 0, t); ctx.restore(); }
-                const turb = smooth(0.15, 0.9, p);
+                const turb = smooth(0.29, 0.9, p);
                 ctx.save();
                 ctx.beginPath(); ctx.moveTo(759, 404); ctx.lineTo(967, 404); ctx.lineTo(967, 528); ctx.quadraticCurveTo(967, 549, 946, 549); ctx.lineTo(780, 549); ctx.quadraticCurveTo(759, 549, 759, 528); ctx.closePath(); ctx.clip();
                 /* 석회수 흐림: 기포가 올라가는 자리(고무관 끝)부터 뿌옇게 번지고, 끝에는 흰 탁한 액체가 된다 */
-                const loc = smooth(0.08, 0.6, p), all = smooth(0.35, 1, p);
+                const loc = smooth(0.28, 0.66, p), all = smooth(0.38, 1, p);
                 if (loc > 0) {
                     const R = 30 + 240 * loc, rg = ctx.createRadialGradient(898, 470, 4, 898, 470, R);
                     rg.addColorStop(0, `rgba(248,250,252,${0.95 * loc})`); rg.addColorStop(0.6, `rgba(241,245,249,${0.7 * loc})`); rg.addColorStop(1, 'rgba(241,245,249,0)');
@@ -2243,21 +2407,23 @@
                 simData.bubbles.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill(); ctx.strokeStyle = '#64748b'; ctx.stroke(); });
                 ctx.restore();
             });
+            // 한 경로로 이동하되 집게로 가려지는 구간만 표시하지 않는다.
+            drawTubeCarbonDioxide(p, [119, 109], [271, 128], [0.25, 0.56]);
             blab('T', 110, p >= 1 ? '구리 가루 + 남은 숯가루' : '산화 구리(II) + 숯가루', [110, 104]);
-            blab('B', 55, '알코올램프');
             blab('B', 432, '석회수');
         }
 
         /* ② 이미지판: 수소 흐름, 관 바닥 가루 더미, 심지 끝 불꽃, 차가운 쪽 물방울 (이미지 1000×546) */
         function drawO1Img(p) {
             const on = isRun() && p < 1, t = simData.time;
+            let drop = null;
             withImg('apparatus_h2_tube', 0, 0, 0.5, () => {
                 ctx.save(); ctx.beginPath(); ctx.rect(185, 188, 640, 74); ctx.clip();
                 if (on) {
-                    ctx.lineWidth = 1.5; ctx.strokeStyle = '#64748b'; ctx.fillStyle = '#f8fafc';
+                    ctx.lineWidth = 1.1; ctx.strokeStyle = '#64748b'; ctx.fillStyle = '#f8fafc';
                     for (let i = 0; i < 9; i++) {
                         const x = 198 + ((t * 90 + i * 19) % 165), y = 212 + (i % 3) * 12;
-                        [-6, 6].forEach(dx => { ctx.beginPath(); ctx.arc(x + dx, y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+                        [-4.4, 4.4].forEach(dx => { ctx.beginPath(); ctx.arc(x + dx, y, 4.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
                     }
                 }
                 drawPile(360, 552, 262, 27, smooth(0.05, 0.95, p), 23, false, 2.6);
@@ -2265,24 +2431,28 @@
                 for (let i = 0; i < n; i++) {
                     /* 차가운 쪽: 가루(램프)와 클램프(x≈690) 사이 관 안쪽 벽 */
                     const x = 588 + hr(i + 20) * 88, y = i % 2 ? 195 : 255, r = 6.5 + hr(i + 40) * 4.5;
+                    if (i === 1) drop = [x * 0.5, y * 0.5];
                     ctx.fillStyle = 'rgba(59,130,246,0.85)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
                     ctx.strokeStyle = 'rgba(30,64,175,0.8)'; ctx.lineWidth = 1.2; ctx.stroke();
                     ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.32, 0, Math.PI * 2); ctx.fill();
                 }
                 ctx.restore();
                 if (on) { ctx.save(); ctx.translate(455, 296); ctx.scale(1.15, 1.15); drawFlame(0, 0, t); ctx.restore(); }
-                drawArrow(8, 192, 96, 192, '#64748b', 5, 18);
+                drawArrow(8, 192, 96, 192, '#526374', 3.3, 13);
             });
-            blab('T', 26, '수소', [26, 94]);
-            blab('T', 228, p >= 1 ? '구리' : '산화 구리(II)', [228, 124]);
-            if (p > 0.35) blab('T', 316, '물방울', [316, 98]);
-            blab('B', 228, '알코올램프');
+            lab(22, 74, '수소', 'center', undefined, [32, 96]);
+            lab(226, 77, p >= 1 ? '구리' : '산화 구리(II)', 'center', undefined, [228, 124]);
+            if (drop) lab(drop[0] + 21, drop[1] - 26, '물방울', 'left', undefined, drop);
         }
 
         /* ⑦ 이미지판: 가스 구멍 둘레의 파란 불꽃 고리와 열 (이미지 1000×540) */
         function drawBurnerImg(p) {
-            const on = isRun() && p < 1, t = simData.time;
-            withImg('gas_burner', 0, 44, 0.5, () => {
+            const on = isRun() && p < 1, t = simData.time, imageScale = 0.5;
+            const portAt = (a, front = a < Math.PI) => [
+                505 + Math.cos(a) * 150,
+                front ? 216 + Math.sin(a) * 44 : 188 + Math.sin(a) * 62
+            ];
+            withImg('gas_burner', 0, 66, imageScale, () => {
                 if (on) {
                     const flame = (x, y, fh, al) => {
                         const fg = ctx.createLinearGradient(x, y, x, y - fh);
@@ -2291,26 +2461,17 @@
                     };
                     for (let i = 0; i < 26; i++) {   /* 뒤쪽 불꽃: 버너 뚜껑 뒤 테두리에서 위로 */
                         const a = Math.PI + i / 26 * Math.PI;
-                        flame(505 + Math.cos(a) * 150, 188 + Math.sin(a) * 62, 34 + 6 * Math.sin(t * 20 + i), 0.75);
+                        flame(...portAt(a, false), 34 + 6 * Math.sin(t * 20 + i), 0.75);
                     }
                     for (let i = 0; i <= 22; i++) {   /* 앞쪽 불꽃: 가스 구멍 줄에서 */
                         const a = i / 22 * Math.PI;
-                        flame(505 + Math.cos(a) * 150, 216 + Math.sin(a) * 44, 44 + 8 * Math.sin(t * 22 + i * 1.7), 1);
-                    }
-                    ctx.strokeStyle = 'rgba(251,146,60,0.6)'; ctx.lineWidth = 4;
-                    for (let i = 0; i < 6; i++) {
-                        const x = 400 + i * 42, ph = t * 6 + i;
-                        ctx.beginPath(); for (let y = 100; y >= -40; y -= 8) { const xx = x + Math.sin(y * 0.06 + ph) * 8; y === 100 ? ctx.moveTo(xx, y) : ctx.lineTo(xx, y); } ctx.stroke();
+                        flame(...portAt(a, true), 44 + 8 * Math.sin(t * 22 + i * 1.7), 1);
                     }
                 }
-                const out = on ? 1 : smooth(0, 0.2, p) * 0.6;
-                if (out > 0.05) drawArrow(690, 100, 760, -40, `rgba(100,116,139,${out})`, 5, 18);
-                drawArrow(90, 70, 330, 210, '#64748b', 5, 18);
+                drawBurnerFuel(p, portAt, 1 / imageScale);
             });
-            if (smooth(0, 0.2, p) > 0.05 || isRun()) blab('T', 390, '이산화 탄소 + 물', [380, 26]);
-            blab('T', 60, '메테인 + 산소', [45, 79]);
-            blab('B', 250, '가스레인지 버너');
-            if (on) blab('T', 250, '열', null, '#c2410c');
+            drawCombustionOxygen(p, 252, 160);
+            drawCombustionProducts(p, 252, 136, 152);
         }
 
         /* ⑧ 이미지판: 철못 표면에 녹 얼룩이 자연스럽게 번진다 (이미지 1000×213) */
@@ -2322,6 +2483,7 @@
                 [-3.5, 3.5].forEach(dx => { ctx.beginPath(); ctx.arc(x + dx, y, 3.5, 0, Math.PI * 2); ctx.fill(); });
             }
             const blobs = [];
+            let rust = null;
             withImg('iron_nail', 0, 40, 0.5, () => {
                 ctx.save();
                 ctx.beginPath(); ctx.moveTo(80, 72); ctx.lineTo(925, 78); ctx.lineTo(998, 105); ctx.lineTo(925, 136); ctx.lineTo(80, 142); ctx.closePath();
@@ -2330,6 +2492,7 @@
                     const g = clamp((k - hr(i + 7) * 0.6) / 0.4, 0, 1); if (g <= 0) continue;
                     const cx = 50 + hr(i + 40) * 880, cy = 80 + hr(i + 80) * 55, r = (40 + 80 * hr(i + 120)) * g;
                     blobs.push([cx, cy, r]);
+                    if (i === 7 && r > 15) rust = [cx * 0.5, 40 + cy * 0.5];
                     const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
                     rg.addColorStop(0, 'rgba(124,45,18,0.95)'); rg.addColorStop(0.5, 'rgba(154,52,18,0.85)'); rg.addColorStop(0.8, 'rgba(180,83,9,0.45)'); rg.addColorStop(1, 'rgba(180,83,9,0)');
                     ctx.fillStyle = rg; ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r);
@@ -2342,10 +2505,7 @@
                 }
                 ctx.restore();
             });
-            blab('B', 80, '철못 (철)', [90, 92]);
-            /* 녹 라벨은 못 가운데쯤 일찍 생기는 얼룩(i = 7, 이미지 x 448)에 고정 → 얼룩이 늘어도 라벨·지시선이 움직이거나 엇갈리지 않음 */
-            if (k > 0.09) blab('B', 224, '녹 (산화 철(III))', [224, 106]);
-            blab('T', 250, '공기 중의 산소');
+            if (rust) lab(rust[0] + 21, 64, '녹', 'left', undefined, rust);
         }
 
         /* 매단 금속(고른 모양)과 그 표면을 따라 자라는 석출물. G = 좌표 배율 (기준 좌표 1, 이미지 좌표는 더 큼) */
@@ -2356,37 +2516,60 @@
             line(); ctx.strokeStyle = zinc ? '#b6c0cc' : '#d0814e'; ctx.lineWidth = (zinc ? 7 : 4) * G; ctx.stroke();
             const S = sites(pts, 7 * G);
             if (!zinc) {
-                const path = new Path2D();
+                const labelSite = Math.floor(S.length * 0.65);
+                let silver = null;
+                ctx.strokeStyle = '#64748b';
+                ctx.lineWidth = 0.55 * G;
                 S.forEach((q, i) => {
-                    const g = smooth(0.02 + 0.25 * hr(i), 1, p); if (g <= 0) return;
                     [1, -1].forEach(side => {
-                        const ln = (5 + 12 * hr(i * 3 + (side > 0 ? 1 : 2))) * g * G;
-                        const ang = Math.atan2(q.ny * side, q.nx * side) + (hr(i * 7 + side) - 0.5) * 1.1;
-                        const sx = q.x + Math.cos(ang) * 2.5 * G, sy = q.y + Math.sin(ang) * 2.5 * G;
-                        path.moveTo(sx, sy); path.lineTo(sx + Math.cos(ang) * ln, sy + Math.sin(ang) * ln);
-                        const mx = sx + Math.cos(ang) * ln * 0.55, my = sy + Math.sin(ang) * ln * 0.55;
-                        [0.6, -0.6].forEach(b => { path.moveTo(mx, my); path.lineTo(mx + Math.cos(ang + b) * ln * 0.45, my + Math.sin(ang + b) * ln * 0.45); });
+                        const seed = i * 19 + (side > 0 ? 2 : 11);
+                        const g = smooth(0.02 + 0.28 * hr(seed), 1, p);
+                        if (g < 0.1) return;
+                        const offset = (2.3 + (0.6 + hr(seed + 1)) * g) * side * G;
+                        const along = (hr(seed + 2) - 0.5) * 3.5 * G;
+                        const x = q.x + q.nx * offset - q.ny * along;
+                        const y = q.y + q.ny * offset + q.nx * along;
+                        const size = (2.5 + 1.9 * hr(seed + 3)) * g * G;
+                        const rotation = hr(seed + 4) * Math.PI;
+                        ctx.beginPath();
+                        for (let j = 0; j < 5; j++) {
+                            const angle = rotation + j * 2 * Math.PI / 5;
+                            const radius = size * (0.78 + 0.28 * hr(seed + 5 + j));
+                            const px = x + Math.cos(angle) * radius, py = y + Math.sin(angle) * radius;
+                            if (j === 0) ctx.moveTo(px, py);
+                            else ctx.lineTo(px, py);
+                        }
+                        ctx.closePath();
+                        ctx.fillStyle = hr(seed + 10) < 0.45 ? '#f4f7fb' : '#cbd5e1';
+                        ctx.fill();
+                        ctx.stroke();
+                        if (i === labelSite && side * q.nx >= 0 && g >= 0.65) silver = [x, y];
                     });
                 });
-                ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2.6 * G; ctx.stroke(path);
-                ctx.strokeStyle = '#eef2f7'; ctx.lineWidth = 1.3 * G; ctx.stroke(path);
+                return silver;
             } else {
+                const labelSite = Math.floor(S.length * 0.66);
+                let copper = null;
                 S.forEach((q, i) => {
                     const g = smooth(0.02 + 0.25 * hr(i), 1, p); if (g <= 0) return;
                     for (let j = 0; j < 3; j++) {
                         const side = j % 2 ? 1 : -1, off = (4.5 + 2.5 * hr(i * 5 + j)) * side * G, tj = (hr(i * 11 + j) - 0.5) * 4 * G;
                         ctx.fillStyle = j % 2 ? '#b45309' : '#9a3412';
-                        ctx.beginPath(); ctx.arc(q.x + q.nx * off + q.ny * tj, q.y + q.ny * off - q.nx * tj, (1.6 + 2.4 * hr(i * 13 + j)) * g * G, 0, Math.PI * 2); ctx.fill();
+                        const x = q.x + q.nx * off + q.ny * tj, y = q.y + q.ny * off - q.nx * tj;
+                        ctx.beginPath(); ctx.arc(x, y, (1.6 + 2.4 * hr(i * 13 + j)) * g * G, 0, Math.PI * 2); ctx.fill();
+                        if (i === labelSite && j === 1 && g >= 0.55) copper = [x, y];
                     }
                 });
+                return copper;
             }
         }
 
         /* ④ 이미지판 비커 (이미지 974×820): 막대에 실로 매단 금속·석출물, 액체 영역에만 용액 색 */
         function drawBeakerImg(p, zinc) {
             const K = 0.36, OX = 0, OY = 0;
-            const a = zinc ? 0.5 - 0.38 * smooth(0.05, 1, p) : 0.02 + 0.42 * smooth(0.05, 1, p);
+            const change = surfaceChange(), a = zinc ? 0.5 - 0.38 * change : 0.02 + 0.42 * change;
             const pts = shapePts(simData.shape, 487, 560, 2.5);
+            let deposit = null;
             withImg('beaker_rod', OX, OY, K, () => {
                 const liquid = () => {
                     /* 안쪽 벽 x 226~756, 두꺼운 유리 바닥 위 y 729까지 (이미지 좌표) */
@@ -2401,16 +2584,18 @@
                 const tp = pts.reduce((b, q) => q[1] < b[1] ? q : b, pts[0]);
                 ctx.strokeStyle = '#475569'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(487, 24); ctx.lineTo(tp[0], tp[1]); ctx.stroke();
                 ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(487, 17, 10, 0.1, Math.PI - 0.1); ctx.stroke();
-                drawMetal(pts, zinc, p, 2.5);
+                deposit = drawMetal(pts, zinc, change, 2.5);
                 ctx.save(); liquid(); ctx.clip();   /* 잠긴 금속 위에 옅은 용액 층 */
                 ctx.fillStyle = `rgba(37,99,235,${a * 0.18})`; ctx.fillRect(200, 260, 580, 545);
                 ctx.restore();
             });
             const B = q => [OX + q[0] * K, OY + q[1] * K];
-            const lm = B(pts.reduce((b, q) => q[0] < b[0] ? q : b, pts[0])), rm = B(pts.reduce((b, q) => q[0] > b[0] ? q : b, pts[0]));
-            blab('T', 50, '유리 막대', [50, 6]);
-            blab('T', lm[0] + 30, zinc ? '아연' : '구리줄', [lm[0] + 2, lm[1]]);
-            if (p > 0.3) blab('B', rm[0], zinc ? '석출된 구리' : '석출된 은', [rm[0] + 4, rm[1]]);
+            const wire = B(pts[Math.round((pts.length - 1) * 0.12)]);
+            lab(wire[0] - 24, wire[1] - 15, zinc ? '아연' : '구리', 'right', undefined, wire);
+            if (deposit) {
+                const anchor = B(deposit);
+                lab(anchor[0] + 30, anchor[1] + 13, zinc ? '구리' : '은', 'left', undefined, anchor);
+            }
             blab('B', 130, zinc ? '황산 구리(II) 수용액' : '질산 은 수용액');
         }
 
@@ -2437,66 +2622,125 @@
                         ctx.beginPath(); ctx.arc(225 + i * 26, y, 5, 0, Math.PI * 2); ctx.fill();
                     }
                 }
-                const air = on ? '#ef4444' : '#a8a29e';
-                drawArrow(-60, 560, 110, 560, air, 7, 24); drawArrow(663, 560, 493, 560, air, 7, 24);
+                const air = on ? '#b84c3a' : '#78716c';
+                drawArrow(-25, 606, 154, 606, air, 4, 15); drawArrow(628, 606, 449, 606, air, 4, 15);
                 const gasA = 0.35 + 0.5 * (on ? 1 : smooth(0, 0.2, p));
-                drawArrow(255, 20, 180, -70, `rgba(100,116,139,${gasA})`, 6, 22); drawArrow(345, 20, 420, -70, `rgba(100,116,139,${gasA})`, 6, 22);
+                drawArrow(255, 20, 200, -50, `rgba(100,116,139,${gasA})`, 4, 16); drawArrow(345, 20, 400, -50, `rgba(100,116,139,${gasA})`, 4, 16);
                 if (on) for (let i = 0; i < 8; i++) {
                     const u = (t * 0.6 + i / 8) % 1, side = i % 2 ? 1 : -1;
                     ctx.fillStyle = `rgba(148,163,184,${0.5 * (1 - u)})`;
                     ctx.beginPath(); ctx.arc(300 + side * (40 + 70 * u), 10 - 80 * u, 8 + 14 * u, 0, Math.PI * 2); ctx.fill();
                 }
             });
-            drawArrow(168, 16, 168, 44, '#57534e', 3, 9);
+            drawArrow(168, 20, 168, 43, '#57534e', 1.6, 6);
             blab('T', 168, '철광석·코크스·석회석');
-            lab(112, 24, '기체', 'right');
-            blab('B', 62, '뜨거운 공기', [62, 262]);
-            if (p > 0.05) blab('B', 250, '철', [232, 306]);
+            lab(56, 222, '뜨거운 공기', 'right', undefined, [69, 262]);  /* 오른쪽 끝을 용광로 바깥에 두어 모바일 큰 글씨에서도 겹치지 않게 */
+            if (p > 0.05) lab(259, 309, '철', 'left', undefined, [229, 304]);
         }
 
-        /* ⑤ 이미지판 마그네슘 (이미지 1000×554): 집게 끝에 물린 리본, 밝은 빛, 흰 연기, 흰 가루, 램프 불꽃 */
+        /* ⑤ 이미지판 마그네슘: 집게 끝에 물린 리본, 밝은 빛, 흰 생성물, 램프 불꽃 */
         function drawMgImg(p) {
-            const on = isRun() && p < 1, t = simData.time, K = 0.38, OX = 0, OY = 20;
-            /* 리본: 집게 끝(115,156)에서 램프 불꽃 쪽(150,212)으로 내려온다. u=0 자유 끝, u=1 집게 */
-            const R = u => [150 - 35 * u + 6 * Math.sin(u * 3), 212 - 56 * u];
-            const front = smooth(0, 1, p) * 0.82;   /* 타 들어간 정도 (자유 끝부터) */
-            withImg('tongs_lamp', OX, OY, K, () => {
-                if (on) { ctx.save(); ctx.translate(155, 250); ctx.scale(1.6, 1.6); drawFlame(0, 0, t); ctx.restore(); }
-                /* 남은 리본 */
-                ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 8; ctx.lineCap = 'butt'; ctx.beginPath();
-                for (let u = front; u <= 1.001; u += 0.02) { const [x, y] = R(u); u === front ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
-                ctx.stroke();
-                ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 2.5; ctx.stroke();
-                /* 탄 자리에 남는 흰 산화 마그네슘 가루 (반응 뒤에도 남음) */
-                for (let u = 0; u < front; u += 0.03) {
-                    const [x, y] = R(u), k = Math.floor(u * 100);
-                    ctx.beginPath(); ctx.ellipse(x + (hr(k) - 0.5) * 6, y + 3 * hr(k + 9), 7 + 4 * hr(k + 3), 5 + 3 * hr(k + 5), 0, 0, Math.PI * 2);
-                    ctx.fillStyle = '#fafafa'; ctx.fill(); ctx.strokeStyle = '#a1a1aa'; ctx.lineWidth = 1.2; ctx.stroke();
-                }
-                if (on && p > 0.02) {
+            const on = isRun() && p < 1, t = simData.time, K = 0.76, OX = 18, OY = 12;
+            /* u=0은 불꽃 가까운 자유 끝, u=1은 집게가 물고 있는 끝이다. */
+            const mirrorX = 285, originalGripX = 114;
+            const ribbonShift = mirrorX - 2 * originalGripX;
+            const R = u => [originalGripX + ribbonShift + 52 * (1 - u) + 8 * Math.sin(u * Math.PI), 225 - 72 * u];
+            const front = smooth(0.06, 0.9, p);   /* 자유 끝부터 연소한 범위 */
+            ctx.save();
+            ctx.translate(OX, OY); ctx.scale(K, K);
+            {
+                const equipment = IMG.tongs_lamp;
+                // 램프와 집게를 따로 잘라 배치해 리본 주변의 관찰 범위를 넓힌다.
+                ctx.drawImage(equipment, 0, 232, 320, 322, 67 + ribbonShift, 241, 190, 191);
+                ctx.save(); ctx.translate(mirrorX, 0); ctx.scale(-1, 1);
+                ctx.drawImage(equipment, 96, 64, 152, 166, 96, 64, 152, 166);
+                const fade = ctx.createLinearGradient(225, 0, 248, 0);
+                fade.addColorStop(0, 'rgba(255,255,255,0)'); fade.addColorStop(1, '#ffffff');
+                ctx.fillStyle = fade; ctx.fillRect(225, 64, 23, 166);
+                ctx.restore();
+                if (on) { ctx.save(); ctx.translate(163 + ribbonShift, 249); ctx.scale(1.1, 1.1); drawFlame(0, 0, t); ctx.restore(); }
+                drawBurningRibbon(R, front, 8.5);
+                if (on && p > 0.06 && p < 0.9) {
                     const [gx, gy] = R(front), r = 120 * (1 + 0.1 * Math.sin(t * 31));
                     const gl = ctx.createRadialGradient(gx, gy, 4, gx, gy, r);
                     gl.addColorStop(0, 'rgba(255,255,255,1)'); gl.addColorStop(0.3, 'rgba(254,252,232,0.9)'); gl.addColorStop(1, 'rgba(254,240,138,0)');
                     ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(gx, gy, r, 0, Math.PI * 2); ctx.fill();
                     ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 3;
                     for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + t * 2; ctx.beginPath(); ctx.moveTo(gx + Math.cos(a) * 25, gy + Math.sin(a) * 25); ctx.lineTo(gx + Math.cos(a) * r * 0.9, gy + Math.sin(a) * r * 0.9); ctx.stroke(); }
-                    for (let i = 0; i < 9; i++) {   /* 흰 연기 */
-                        const u = (t * 0.5 + i / 9) % 1;
-                        ctx.fillStyle = `rgba(226,232,240,${0.75 * (1 - u)})`; ctx.strokeStyle = `rgba(148,163,184,${0.5 * (1 - u)})`; ctx.lineWidth = 1.5;
-                        ctx.beginPath(); ctx.arc(gx - 20 * u + Math.sin(u * 8 + i) * 10, gy - 30 - 150 * u, 10 + 22 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-                    }
                 }
-            });
+            }
+            ctx.restore();
             const B = q => [OX + q[0] * K, OY + q[1] * K];
-            const mid = B(R(Math.min(1, front + (1 - front) * 0.5))), burnt = B(R(front * 0.4));
-            if (p < 0.95) blab('T', mid[0], '마그네슘 리본', mid);
-            blab('T', 300, '집게', [300, OY + 0.38 * 112]);
-            if (p > 0.2) blab('B', burnt[0] + 60, '산화 마그네슘', burnt);
-            blab('B', 0.38 * 160, '알코올램프');
+            showOxygenNearRibbon(p, B([289, 85]), B(R(front)));
+            const upperRibbon = B(R(0.78));
+            if (front < 0.72) lab(upperRibbon[0] + 27, upperRibbon[1] - 23, '마그네슘 리본', 'left', undefined, upperRibbon);
+            if (p >= 0.9) {
+                const residue = B(R(0.28));
+                const [labelX, labelY] = B([260, 191]);
+                lab(labelX, labelY, '산화 마그네슘', 'left', undefined, residue);
+            }
         }
 
         /* 드라이아이스 통 속 마그네슘 연소 (지도서 p.120): 뚜껑이 열린 통에 불붙은 리본 → 뚜껑을 덮고 타는 동안 이음매로 빛 →
            뚜껑을 열면 흰색 가루(MgO)와 검은색 가루(C). 블록은 앞면·윗면·옆면을 그린 상자 */
+        function drawDryIceContents(p, cx, cy, scale) {
+            if (p >= 0.08 && p <= 0.82) return;
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(scale, scale);
+
+            if (p < 0.08) {
+                const ribbon = u => [lerp(-68, 68, u), lerp(4, -4, u) + 4 * Math.sin(Math.PI * u)];
+                drawBurningRibbon(ribbon, 0, 7);
+                const [x, y] = ribbon(1);
+                const glow = ctx.createRadialGradient(x, y, 1, x, y, 31);
+                glow.addColorStop(0, 'rgba(255,255,255,1)');
+                glow.addColorStop(0.35, 'rgba(254,240,138,0.85)');
+                glow.addColorStop(1, 'rgba(254,240,138,0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath(); ctx.arc(x, y, 31, 0, Math.PI * 2); ctx.fill();
+            } else {
+                ctx.translate(11, -2);
+                const patch = (x, y, rx, ry, seed, fill) => {
+                    ctx.beginPath();
+                    for (let i = 0; i < 23; i++) {
+                        const angle = i * 2 * Math.PI / 23;
+                        const radius = 0.8 + 0.28 * hr(seed + i * 7);
+                        const px = x + Math.cos(angle) * rx * radius;
+                        const py = y + Math.sin(angle) * ry * radius;
+                        if (i === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                    ctx.closePath();
+                    ctx.fillStyle = fill;
+                    ctx.fill();
+                };
+                /* 리본이 타던 자리에 가까운 가루와 탄소 얼룩만 남긴다. */
+                patch(-29, 5, 43, 11, 16, 'rgba(56,66,72,0.20)');
+                patch(28, 5, 32, 9, 39, 'rgba(56,66,72,0.16)');
+                const powder = ctx.createLinearGradient(0, -11, 0, 12);
+                powder.addColorStop(0, '#fdfcf8');
+                powder.addColorStop(0.6, '#f1f0eb');
+                powder.addColorStop(1, '#d6d5cd');
+                patch(-48, 1, 18, 8, 27, powder);
+                patch(-19, -2, 24, 11, 54, powder);
+                patch(16, 3, 20, 8, 81, powder);
+                patch(42, -2, 13, 6, 115, powder);
+                patch(-54, 8, 10, 3.5, 148, '#35373a');
+                patch(-7, 6, 8, 2.8, 170, '#464648');
+                patch(28, -7, 8, 3, 192, '#383a3b');
+                patch(48, 7, 6, 2, 210, '#505052');
+                const grainColors = ['#555556', '#f6f4ee', '#dddbd4', '#f1efe9'];
+                for (let i = 0; i < 38; i++) {
+                    const x = -72 + 128 * hr(i * 3 + 310);
+                    const y = 2 + (hr(i * 3 + 311) - 0.5) * 25;
+                    ctx.fillStyle = grainColors[i % grainColors.length];
+                    ctx.beginPath(); ctx.arc(x, y, 0.8 + 0.95 * hr(i + 360), 0, Math.PI * 2); ctx.fill();
+                }
+            }
+            ctx.restore();
+        }
+
         function drawDryIce(p) {
             const t = simData.time, on = isRun() && p > 0.08 && p < 0.82;
             const D = 40, DY = 28;   /* 깊이 방향 (오른쪽 위) */
@@ -2518,26 +2762,7 @@
             block(bx, by, bw, bh);
             ctx.beginPath(); ctx.ellipse(cx, cy, 72, 10, 0, 0, Math.PI * 2); ctx.fillStyle = '#b6c3d1'; ctx.fill();
             ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2; ctx.stroke();
-            if (p < 0.08) {   /* 불이 붙은 리본 */
-                ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-                ctx.beginPath(); ctx.moveTo(cx - 44, cy + 2); ctx.lineTo(cx + 30, cy - 3); ctx.stroke();
-                {   /* 처음부터 불이 붙어 있다 (과정 (가)) */
-                    const gl = ctx.createRadialGradient(cx + 30, cy - 3, 1, cx + 30, cy - 3, 22);
-                    gl.addColorStop(0, 'rgba(255,255,255,1)'); gl.addColorStop(0.4, 'rgba(254,240,138,0.85)'); gl.addColorStop(1, 'rgba(254,240,138,0)');
-                    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cx + 30, cy - 3, 22, 0, Math.PI * 2); ctx.fill();
-                }
-            } else if (p > 0.82) {   /* 흰색 가루 + 검은색 가루 */
-                for (let i = 0; i < 26; i++) {
-                    const a = hr(i) * Math.PI * 2, rr = Math.sqrt(hr(i + 40));
-                    ctx.beginPath(); ctx.ellipse(cx + Math.cos(a) * 52 * rr, cy + Math.sin(a) * 6 * rr, 7, 3.5, 0, 0, Math.PI * 2);
-                    ctx.fillStyle = i % 2 ? '#fafafa' : '#f4f4f5'; ctx.fill(); ctx.strokeStyle = '#a1a1aa'; ctx.lineWidth = 0.6; ctx.stroke();
-                }
-                ctx.fillStyle = '#1f2937';
-                for (let i = 0; i < 34; i++) {
-                    const a = hr(i + 80) * Math.PI * 2, rr = Math.sqrt(hr(i + 120));
-                    ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 46 * rr, cy + Math.sin(a) * 5 * rr, 1.6 + 1.4 * hr(i + 160), 0, Math.PI * 2); ctx.fill();
-                }
-            }
+            drawDryIceContents(p, cx, cy + 2, 0.64);
             /* 뚜껑: 처음에는 들려 있다가 덮이고, 반응이 끝나면 다시 들린다 */
             const lift = p < 0.5 ? 1 - smooth(0, 0.08, p) : smooth(0.82, 0.94, p);
             const lh = 50, ly = by - lh - 84 * lift;
@@ -2548,46 +2773,17 @@
                 gl.addColorStop(0, 'rgba(255,255,255,0.95)'); gl.addColorStop(0.25, 'rgba(253,224,71,0.75)'); gl.addColorStop(0.6, 'rgba(251,146,60,0.35)'); gl.addColorStop(1, 'rgba(251,146,60,0)');
                 ctx.fillStyle = gl; ctx.beginPath(); ctx.ellipse(bx + bw * 0.55, by, 90 * fl, 34 * fl, 0, 0, Math.PI * 2); ctx.fill();
             }
-            /* 드라이아이스가 승화하며 피어오르는 흰 김 */
-            ctx.fillStyle = 'rgba(255,255,255,0.45)';
-            for (let i = 0; i < 6; i++) {
-                const ph = (t * 0.25 + hr(i)) % 1, x = bx - 10 + (bw + 60) * hr(i + 20) + 10 * Math.sin(t + i);
-                ctx.globalAlpha = (1 - ph) * 0.8;
-                ctx.beginPath(); ctx.ellipse(x, by + bh - 6 - 26 * ph, 16 + 10 * ph, 6 + 3 * ph, 0, 0, Math.PI * 2); ctx.fill();
-            }
-            ctx.globalAlpha = 1;
+            showDryIceGas(p, cx, cy - 9, 69, 26);
             lab(cx - 20, 262, '드라이아이스');
-            if (p < 0.08) lab(cx, cy - 22, '불이 붙은 마그네슘 리본');
-            else if (on) lab(cx, ly - 34, '뚜껑을 덮고 반응');
-            else if (p > 0.9) lab(cx, cy - 22, '흰색 가루 + 검은색 가루');
+            if (p < 0.08) lab(cx, cy - 22, '마그네슘 리본');
         }
 
         /* 드라이아이스 통 이미지판 (통 544×258, 뚜껑 565×161): 뚜껑 오르내림, 리본·빛·가루·김만 코드로 얹는다 */
         function drawDryIceImg(p) {
             const t = simData.time, on = isRun() && p > 0.08 && p < 0.82;
-            const BX = 20, BY = 180, cx = BX + 283, cy = BY + 64;   /* 통 위치, 홈 가운데 */
+            const BX = 20, BY = 180, cx = BX + 271, cy = BY + 62;   /* 통 위치, 홈 가운데 */
             withImg('dryice_base', BX, BY, 1);
-            /* 홈 속: 처음에는 불이 붙은 리본, 끝나면 흰색 가루 + 검은색 가루 */
-            if (p < 0.08) {
-                ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-                ctx.beginPath(); ctx.moveTo(cx - 90, cy + 6); ctx.lineTo(cx + 50, cy - 2); ctx.stroke();
-                ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 2; ctx.stroke();
-                const gl = ctx.createRadialGradient(cx + 50, cy - 2, 2, cx + 50, cy - 2, 36);
-                gl.addColorStop(0, 'rgba(255,255,255,1)'); gl.addColorStop(0.4, 'rgba(254,240,138,0.85)'); gl.addColorStop(1, 'rgba(254,240,138,0)');
-                ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cx + 50, cy - 2, 36, 0, Math.PI * 2); ctx.fill();
-            } else if (p > 0.82) {
-                ctx.beginPath(); ctx.ellipse(cx, cy + 3, 118, 21, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(100,116,139,0.28)'; ctx.fill();
-                for (let i = 0; i < 40; i++) {
-                    const a = hr(i) * Math.PI * 2, rr = Math.sqrt(hr(i + 40));
-                    ctx.beginPath(); ctx.ellipse(cx + Math.cos(a) * 100 * rr, cy + 2 + Math.sin(a) * 16 * rr, 11, 5, 0, 0, Math.PI * 2);
-                    ctx.fillStyle = i % 2 ? '#fafafa' : '#f4f4f5'; ctx.fill(); ctx.strokeStyle = '#a1a1aa'; ctx.lineWidth = 0.8; ctx.stroke();
-                }
-                ctx.fillStyle = '#1f2937';
-                for (let i = 0; i < 60; i++) {
-                    const a = hr(i + 80) * Math.PI * 2, rr = Math.sqrt(hr(i + 120));
-                    ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 92 * rr, cy + 2 + Math.sin(a) * 14 * rr, 2.2 + 2 * hr(i + 160), 0, Math.PI * 2); ctx.fill();
-                }
-            }
+            drawDryIceContents(p, cx, cy + 9, 1.25);
             /* 뚜껑: 처음에는 들려 있다가 덮이고, 반응이 끝나면 다시 들린다 (닫힌 자리 y 134.5) */
             const lift = p < 0.5 ? 1 - smooth(0, 0.08, p) : smooth(0.82, 0.94, p);
             if (imgOk('dryice_lid')) withImg('dryice_lid', 9, 134.5 - 125 * lift, 1);
@@ -2597,53 +2793,63 @@
                 gl.addColorStop(0, 'rgba(255,255,255,0.95)'); gl.addColorStop(0.25, 'rgba(253,224,71,0.75)'); gl.addColorStop(0.6, 'rgba(251,146,60,0.35)'); gl.addColorStop(1, 'rgba(251,146,60,0)');
                 ctx.fillStyle = gl; ctx.beginPath(); ctx.ellipse(sx, sy, 170 * fl, 50 * fl, -0.08, 0, Math.PI * 2); ctx.fill();
             }
+            showDryIceGas(p, cx, cy - 15, 126, 45);
             blab('B', 300, '드라이아이스', [300, 400]);
-            if (p < 0.08) lab(cx, 186, '불이 붙은 마그네슘 리본');
-            else if (on) blab('T', 300, '뚜껑을 덮고 반응');
-            else if (p > 0.9) lab(cx, 186, '흰색 가루 + 검은색 가루');
+            if (p < 0.08) lab(cx, 186, '마그네슘 리본');
         }
 
         const APP = {
             o0: { w: 500, h: 293, img: 'apparatus_tube_heat', f: drawO0Img, fb: { w: 420, h: 275, f: drawO0 } },
             o1: { w: 500, h: 274, img: 'apparatus_h2_tube', f: drawO1Img, fb: { w: 440, h: 226, f: drawO1 } },
-            o2: { w: 337, h: 333, img: 'blast_furnace', f: drawFurnaceImg, fb: { w: 320, h: 285, f: drawFurnace } },
-            o3: { w: 585, h: 440, img: 'dryice_base', f: drawDryIceImg, fb: { w: 420, h: 280, f: drawDryIce } },
+            l4: { w: 337, h: 333, img: 'blast_furnace', f: drawFurnaceImg, fb: { w: 320, h: 285, f: drawFurnace } },
+            o2: { w: 585, h: 440, img: 'dryice_base', f: drawDryIceImg, fb: { w: 420, h: 280, f: drawDryIce } },
             e0: { w: 351, h: 296, img: 'beaker_rod', f: p => drawBeakerImg(p, false), fb: { w: 340, h: 292, f: p => drawBeaker(p, false) } },
-            e1: { w: 380, h: 232, img: 'tongs_lamp', f: drawMgImg, fb: { w: 360, h: 280, f: drawMg } },
+            e1: { w: 270, h: 345, img: 'tongs_lamp', f: drawMgImg, fb: { w: 360, h: 280, f: drawMg } },
             e2: { w: 351, h: 296, img: 'beaker_rod', f: p => drawBeakerImg(p, true), fb: { w: 340, h: 292, f: p => drawBeaker(p, true) } },
-            l0: { w: 440, h: 278, f: drawCycle }, l1: { w: 440, h: 278, f: drawCycle },
-            l2: { w: 500, h: 314, img: 'gas_burner', f: drawBurnerImg, fb: { w: 360, h: 236, f: drawBurner } },
+            l0: { w: 400, h: 246, f: drawPhotosynthesis },
+            l1: { w: 400, h: 246, f: drawCellularRespiration },
+            l2: { w: 500, h: 336, img: 'gas_burner', f: drawBurnerImg, fb: { w: 360, h: 236, f: drawBurner } },
             l3: { w: 500, h: 146, img: 'iron_nail', f: drawNailImg, fb: { w: 380, h: 196, f: drawNail } }
         };
 
         function drawApparatus(L) {
             const k = key(), A0 = APP[k], A = A0.img && !imgOk(A0.img) ? A0.fb : A0, r = L.app, ui = L.ui;
-            /* 작은 캔버스에서는 관찰 상자를 숨긴다 (장치·라벨을 가리지 않게) */
-            const showObs = !L.compact && simData.done;
-            ctx.font = font(13 * ui, 500);
-            const obsW = r.w * 0.96, lines = wrap('관찰 : ' + OBS[k], obsW - 20 * ui);
-            const maxLines = lines.length;
-            const lh = 18 * ui, obsH = L.compact ? 0 : maxLines * lh + 14 * ui, gap = L.compact ? 0 : 8 * ui;
             const fsL = Math.max(9, 12.5 * ui), band = A.img ? fsL * 1.7 : 0;   /* 이미지판은 위·아래 라벨 띠를 둔다 */
-            const s = Math.max(0.05, Math.min(r.w / A.w, (r.h - obsH - gap - 2 * band) / A.h));
-            const ox = r.x + (r.w - A.w * s) / 2, oy = r.y + band + Math.max(0, (r.h - 2 * band - (A.h * s + gap + obsH)) / 2);
+            // 결과 문장이 나타나도 실험 그림과 라벨이 움직이지 않도록 자리를 미리 둔다.
+            const noteSpace = r.w < 220 ? 84 : 76;
+            const sceneH = Math.max(1, r.h - noteSpace);
+            const s = Math.max(0.05, Math.min(r.w / A.w, (sceneH - 2 * band) / A.h));
+            const ox = r.x + (r.w - A.w * s) / 2;
+            const oy = r.y + band + Math.max(0, (sceneH - 2 * band - A.h * s) / 2);
+            const note = document.getElementById('sceneNote');
+            note.style.left = `${r.x}px`;
+            note.style.width = `${r.w}px`;
+            note.style.top = `${Math.min(r.y + sceneH, oy + A.h * s + band) + 8}px`;
             labelBuf = [];
             ctx.save(); ctx.translate(ox, oy); ctx.scale(s, s); A.f(lp()); ctx.restore();
             ctx.font = font(fsL); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
             const placed = [];
             labelBuf.filter(l => !l.band).forEach(l => {
-                const tw = ctx.measureText(l.t).width, x = ox + l.x * s;
+                ctx.font = l.small ? font(Math.max(8, fsL * 0.84), 500) : font(fsL);
+                const tw = measureChemicalText(l.t), x = ox + l.x * s;
                 let left = l.align === 'left' ? x : l.align === 'right' ? x - tw : x - tw / 2;
                 left = clamp(left, r.x + 2, r.x + r.w - tw - 2);
                 let y = clamp(oy + l.y * s, r.y + fsL * 0.8, r.y + r.h - fsL * 0.8);
                 placed.forEach(q => { if (left < q.x + q.w + 4 && left + tw + 4 > q.x && Math.abs(y - q.y) < fsL * 1.2) y = q.y + fsL * 1.25; });
                 placed.push({ x: left, y, w: tw });
-                haloText(l.t, left, y, l.c || '#334155', ui);
+                if (l.to) {
+                    const tx = ox + l.to[0] * s, ty = oy + l.to[1] * s;
+                    const side = tx < left ? left - 4 : tx > left + tw ? left + tw + 4 : tx;
+                    const startY = tx >= left && tx <= left + tw ? y + Math.sign(ty - y) * fsL * 0.6 : y;
+                    leaderLine(side, startY, tx, ty);
+                }
+                haloText(l.t, left, y, l.c || '#334155', ui, l.small ? 0.85 : 1.25);
             });
             /* 띠 라벨: 같은 띠 안에서 겹치지 않게 좌우로 밀어 놓고, 지시선으로 그림의 대상에 잇는다 */
+            ctx.font = font(fsL);
             ['T', 'B'].forEach(bd => {
                 const items = labelBuf.filter(l => l.band === bd).map(l => {
-                    const tw = ctx.measureText(l.t).width;
+                    const tw = measureChemicalText(l.t);
                     return { l, tw, left: clamp(ox + l.x * s - tw / 2, r.x + 2, r.x + r.w - tw - 2) };
                 }).sort((a, b) => a.left - b.left);
                 for (let i = 1; i < items.length; i++) items[i].left = Math.max(items[i].left, items[i - 1].left + items[i - 1].tw + 8);
@@ -2658,22 +2864,6 @@
                     haloText(l.t, left, y, l.c || '#334155', ui);
                 });
             });
-            /* 반응식 띠는 내용 바로 아래에 붙이되, 모든 반응에서 같은 높이가 되게 가장 아래로 내려오는 반응(관찰 상자 자리 포함)에 맞춘다 (2026-11-17 사용자 수정) */
-            ctx.font = font(13 * ui, 500);
-            const bottoms = Object.keys(APP).map(kk => {
-                const B = APP[kk].img && !imgOk(APP[kk].img) ? APP[kk].fb : APP[kk];
-                const oh = L.compact ? 0 : wrap('관찰 : ' + OBS[kk], obsW - 20 * ui).length * lh + 14 * ui, bnd = B.img ? band || fsL * 1.7 : 0;
-                const sk = Math.max(0.05, Math.min(r.w / B.w, (r.h - oh - gap - 2 * bnd) / B.h));
-                return r.y + bnd + Math.max(0, (r.h - 2 * bnd - (B.h * sk + gap + oh)) / 2) + B.h * sk + bnd + gap + oh;
-            });
-            L.contentBot = Math.max(L.contentBot || 0, ...bottoms);
-            if (showObs) {
-                const bx = r.x + (r.w - obsW) / 2, by = oy + A.h * s + band + gap;   /* 아래 라벨 띠 밑에 두어 라벨·그림을 덮지 않음 */
-                rrect(bx, by, obsW, obsH, 8 * ui); ctx.fillStyle = '#fffbeb'; ctx.fill();
-                ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 1.2 * ui; ctx.stroke();
-                ctx.font = font(13 * ui, 500); ctx.fillStyle = '#78350f'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                lines.forEach((ln, i) => ctx.fillText(ln, bx + obsW / 2, by + 7 * ui + lh * (i + 0.5)));
-            }
         }
 
         /* ── 산화·환원 꼬리표 ── */
@@ -2724,19 +2914,16 @@
         }
         function drawModel(L) {
             const r = L.model, ui = L.ui, M = MODELS[phaseKey()], p = lp(), tm = modelTime();
-            /* 모형 상자 위쪽에 꼬리표 띠(모든 반응에서 같은 높이) */
-            const titleH = (L.compact ? 16 : 24) * ui, strip = 0;   /* 꼬리표는 물질 묶음 바로 위(M.tags.y)에 놓으므로 띠 없음 */
-            const s = Math.max(0.05, Math.min(r.w / 400, (r.h - titleH - strip) / 240));
+            const titleH = (L.compact ? 16 : 24) * ui;
+            const s = Math.max(0.05, Math.min(r.w / 400, (r.h - titleH) / 240));
             const bw = 400 * s, bh = 240 * s;
-            const ox = r.x + (r.w - bw) / 2, oy = r.y + titleH + strip + Math.max(0, (r.h - titleH - strip - bh) / 2);
-            M.strip = strip;
-            L.contentBot = Math.max(L.contentBot || 0, oy + bh);
+            const ox = r.x + (r.w - bw) / 2, oy = r.y + titleH + Math.max(0, (r.h - titleH - bh) / 2);
             const P = (x, y) => [ox + x * s, oy + y * s];
             const rad = el => (M.rs && M.rs[el]) || EL[el].r;
             const hasE = M.electrons && M.electrons.length > 0;
-            const title = hasE ? '전자 모형' : '입자 모형';
+            const title = '반응 모형';
             ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = font(14 * ui); ctx.fillStyle = COL.text;
-            const ty = oy - strip - 6 * ui;
+            const ty = oy - 6 * ui;
             ctx.fillText(title, ox, ty);
             if (hasE) {
                 const ex = ox + ctx.measureText(title).width + 16 * ui;
@@ -2744,7 +2931,7 @@
                 ctx.font = font(Math.max(9, 12 * ui), 500); ctx.fillStyle = COL.sub; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
                 ctx.fillText('전자', ex + 9 * ui, ty);
             }
-            rrect(ox, oy - strip, bw, bh + strip, 10 * ui); ctx.fillStyle = '#f8fafc'; ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1; ctx.stroke();
+            rrect(ox, oy, bw, bh, 10 * ui); ctx.fillStyle = '#f8fafc'; ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1; ctx.stroke();
             if (M.sol) {
                 ctx.save(); rrect(ox, oy, bw, bh, 10 * ui); ctx.clip();
                 const a = M.sol === 'ag' ? 0.03 + 0.16 * smooth(0.1, 1, p) : 0.2 - 0.14 * smooth(0.1, 1, p);
@@ -2752,7 +2939,6 @@
             }
             if (M.mol) {
                 drawMolModel(M, P, s, tm, ui, r);
-                drawModelTags(M, ox, oy, s, bh, r, ui, { labelX: M.labels.map(lb => P(lb.x, lb.y)[0]) });
                 return;
             }
             const pos = M.atoms.map(a => atomPos(a, tm));
@@ -2780,37 +2966,13 @@
                 /* atom이 있으면 그 원자 오른쪽을 따라다니는 이온 라벨 */
                 const [x, y, t] = lb.atom !== undefined ? [pos[lb.atom][0] + lb.dx, pos[lb.atom][1], after ? lb.a : lb.b] : (after ? lb.a : lb.b);
                 if (!t) return;
-                const sp = P(x, y), tw = ctx.measureText(t).width;
+                const sp = P(x, y), tw = measureChemicalText(t);
                 haloText(t, clamp(sp[0] - tw / 2, r.x + 2, r.x + r.w - tw - 2), sp[1], COL.text, ui);
             });
-            /* 꼬리표 자리: 멈춰 있는 원자 중 가장 위 원자보다 위, 가로는 물질명 라벨 가운데 */
-            let topPx = Infinity;
-            /* 처음 자리와 도착 자리를 모두 넣어 한 번에 정한다 → 꼬리표가 반응 내내 움직이지 않음 */
-            M.atoms.forEach(a => [a.at, a.to].forEach(q => { if (q) topPx = Math.min(topPx, P(q[0], q[1])[1] - Math.max(7.5, rad(a.el) * s)); }));
-            const labelX = M.labels.filter(lb => lb.atom === undefined && !(lb.end !== undefined && tm >= lb.end))
-                .map(lb => { const v = tm >= lb.t && tm > 0 ? lb.a : lb.b; return v && v[2] ? P(v[0], v[1])[0] : null; }).filter(x => x !== null);
-            /* 전자 모형은 이온이 용액으로 흩어져 '가장 위 원자'가 의미 없으므로 정해 둔 자리(M.tags)를 쓴다 */
-            drawModelTags(M, ox, oy, s, bh, r, ui, hasE ? {} : { topPx, labelX });
-        }
-        function drawModelTags(M, ox, oy, s, bh, r, ui, at = {}) {
-            if (!tagOn(M)) return;
-            /* 산화·환원 꼬리표: 각 물질 위, 두 꼬리표는 같은 높이. 가로는 가장 가까운 물질명 라벨 가운데에 맞춘다. 겹치면 옆으로 민다 */
-            const T = M.tags.after && modelTime() >= M.tags.after.t ? M.tags.after : M.tags;   /* 반응물이 사라진 뒤에는 생성물 위 */
-            const fs = Math.max(9, 12 * ui), sub = tagSub(), th = fs * 1.7;
-            const yBase = isFinite(at.topPx) ? at.topPx - 24 * ui - th : oy + (T.y || 20) * s - th / 2;
-            const y = clamp(yBase, oy + 2, oy + bh - th - 2);
-            const snap = x => (at.labelX && at.labelX.length) ? at.labelX.reduce((b, lx) => Math.abs(lx - x) < Math.abs(b - x) ? lx : b) : x;
-            const items = [['red', T.red[0]], ['ox', T.ox[0]]].map(([kind, bx]) => {
-                const m = measureTag(kind, sub[kind], fs);
-                return { kind, m, x: clamp(snap(ox + bx * s) - m.w / 2, r.x, r.x + r.w - m.w) };
-            }).sort((a, b) => a.x - b.x);
-            if (items[1].x < items[0].x + items[0].m.w + 6) items[1].x = items[0].x + items[0].m.w + 6;
-            if (items[1].x + items[1].m.w > r.x + r.w) { items[1].x = r.x + r.w - items[1].m.w; items[0].x = Math.max(r.x, items[1].x - 6 - items[0].m.w); }
-            items.forEach(it => drawTag(it.x, y, it.kind, sub[it.kind], fs));
         }
         /* 분자 재배열 모형: 반응물 분자가 가운데로 모이며 사라지고, 생성물 분자가 가운데에서 나와 자리를 잡는다 */
         function drawMolModel(M, P, s, tm, ui, r) {
-            const sc = M.mol.big ? 0.75 : 0.7, cen = [200, 120];
+            const sc = M.mol.big ? 0.75 : 0.7;
             const e1 = smooth(0, 0.55, tm), e2 = smooth(0.45, 1, tm);
             const drawMol = (type, x, y, alpha) => {
                 if (alpha <= 0.01) return;
@@ -2829,47 +2991,24 @@
             };
             /* 반응물은 제자리에 남아 옅어지기만 하고(반응물 → 생성물 비교가 보이게), 생성물이 오른쪽에 나타난다 */
             M.mol.react.forEach(([type, x, y]) => drawMol(type, x, y, 1 - 0.4 * e1));
-            if (tm > 0 && tm < 1) {
+            if (tm > 0) {
                 const A = M.mol.arrow || [200, 120, 226, 120], a0 = P(A[0], A[1]), a1 = P(A[2], A[3]);
                 drawArrow(a0[0], a0[1], a1[0], a1[1], 'rgba(100,116,139,0.8)', 2.5 * ui, 9 * ui);
             }
-            M.mol.prod.forEach(([type, x, y]) => drawMol(type, lerp(x, cen[0], 0.35 * (1 - e2)), lerp(y, cen[1], 0.35 * (1 - e2)), e2));
+            M.mol.prod.forEach(([type, x, y]) => drawMol(type, x, y, e2));
             ctx.font = font(12.5 * ui); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
             M.labels.forEach(lb => {
                 const alpha = lb.side === 'r' ? 1 - 0.5 * e1 : e2; if (alpha <= 0.05) return;
-                const sp = P(lb.x, lb.y), tw = ctx.measureText(lb.t).width;
+                const sp = P(lb.x, lb.y), tw = measureChemicalText(lb.t);
                 ctx.globalAlpha = alpha; haloText(lb.t, clamp(sp[0] - tw / 2, r.x + 2, r.x + r.w - tw - 2), sp[1], COL.text, ui); ctx.globalAlpha = 1;
             });
         }
 
         /* ── 반응식 띠: 산화(위)·환원(아래) 꺾쇠가 같은 순간에 켜진다 ── */
         function drawEquation(L, force) {
-            const ctx = boardCtx || mainCtx;
-            /* 반응식의 산화·환원 꺾쇠는 반응이 끝난 뒤에 정리로 보여 준다 (모형 안 꼬리표는 진행 중에도 보임, 2026-11-13 사용자 수정) */
+            const ctx = boardCtx;
+            /* 칠판에서는 산화·환원 표시를 켜거나 끌 수 있다. */
             const toks = EQ[phaseKey()], ui = L.ui, on = force === undefined ? simData.done : force, sub = tagSub();
-            if (L.compact) {
-                /* 작은 캔버스: 반응식 한 줄 + 오른쪽에 '산화'·'환원' 꼬리표를 함께 (물질은 같은 색으로 표시) */
-                const tfs = 9, pw = measureTag('ox', '', tfs).w + measureTag('red', '', tfs).w + 14;
-                let f = 15; ctx.font = font(f);
-                let tw = toks.reduce((a, t) => a + ctx.measureText(t[0]).width, 0);
-                const avail = L.eq.right - 16 - pw;
-                if (tw > avail) { f = Math.max(9, f * avail / tw); ctx.font = font(f); tw = toks.reduce((a, t) => a + ctx.measureText(t[0]).width, 0); }
-                let x = Math.max(8, Math.min(L.w / 2 - (tw + pw) / 2, L.eq.right - tw - pw));
-                const cy = L.eq.y + L.eq.h / 2;
-                if (!boardCtx) eqHit = { x: x - 6, y: cy - f, w: tw + pw + 12, h: 2 * f };
-                ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-                toks.forEach(t => {
-                    const role = t[1] || '';
-                    ctx.font = font(f); ctx.fillStyle = on && role.startsWith('ox') ? COL.ox : on && role.startsWith('red') ? COL.red : COL.text;
-                    ctx.fillText(t[0], x, cy); x += ctx.measureText(t[0]).width;
-                });
-                if (on) {
-                    const mo = measureTag('ox', '', tfs);
-                    drawTag(x + 8, cy - mo.h / 2, 'ox', '', tfs);
-                    drawTag(x + 14 + mo.w, cy - mo.h / 2, 'red', '', tfs);
-                }
-                return;
-            }
             let fs = 22 * ui; ctx.font = font(fs);
             let total = toks.reduce((a, t) => a + ctx.measureText(t[0]).width, 0);
             const avail = L.eq.right - 16;
@@ -2880,20 +3019,6 @@
             const base = eqY + L.eq.h / 2 + fs * 0.35;
             let x = cx - total / 2;
             const pos = toks.map(t => { const w = ctx.measureText(t[0]).width, o = { x, c: x + w / 2, role: t[1] }; x += w; return o; });
-            if (!boardCtx) {
-                /* 반응식을 누르면 칠판 팝업: 오른쪽에 작은 '크게 보기' 표시 */
-                const zs = Math.max(16, fs * 0.9), zx = Math.min(x + 10 * ui, L.eq.right - zs - 2), zy = base - fs * 0.35 - zs / 2;
-                rrect(zx, zy, zs, zs, zs * 0.25); ctx.fillStyle = '#f1f5f9'; ctx.fill(); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1; ctx.stroke();
-                ctx.strokeStyle = '#475569'; ctx.lineWidth = Math.max(1.4, zs * 0.09); ctx.lineCap = 'round';
-                const q = zs * 0.27, mx = zx + zs / 2, my = zy + zs / 2;
-                ctx.beginPath();
-                ctx.moveTo(mx + q * 0.2, my - q); ctx.lineTo(mx + q, my - q); ctx.lineTo(mx + q, my - q * 0.2);
-                ctx.moveTo(mx - q * 0.2, my + q); ctx.lineTo(mx - q, my + q); ctx.lineTo(mx - q, my + q * 0.2);
-                ctx.moveTo(mx + q, my - q); ctx.lineTo(mx + q * 0.25, my - q * 0.25);
-                ctx.moveTo(mx - q, my + q); ctx.lineTo(mx - q * 0.25, my + q * 0.25);
-                ctx.stroke();
-                eqHit = { x: cx - total / 2 - 8, y: base - fs * 1.9, w: zx + zs - (cx - total / 2) + 16, h: fs * 3.3 };
-            }
             ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
             toks.forEach((t, i) => {
                 const role = t[1] || '';
@@ -2921,35 +3046,20 @@
         function buildRxnList() {
             const box = document.getElementById('rxnContainer'); if (!box) return;
             box.innerHTML = (SIM_CONFIG.rxnNames[simData.mode] || []).map((n, i) =>
-                `<label class="radio-label min-w-0"><input type="radio" name="rxnOption" value="${i}" class="w-4 h-4 mt-[2px] accent-indigo-600 cursor-pointer flex-shrink-0"${i === simData.rxn ? ' checked' : ''}><span class="select-option-text">${n}</span></label>`).join('');
+                `<label class="radio-label min-w-0"><input type="radio" name="rxnOption" value="${i}" class="w-4 h-4 mt-[2px] accent-indigo-600 cursor-pointer flex-shrink-0"${i === simData.rxn ? ' checked' : ''}><span class="select-option-text">${chemicalMarkup(n)}</span></label>`).join('');
         }
         function resetRun() {
             simData.progress = 0; simData.done = false;
-            simData.bubbles = []; simData.spawn = 0; simData.lastTs = 0;
+            simData.bubbles = []; simData.spawn = 0; simData.lastTs = 0; simData.time = 0;
             sysState.isStarted = false; sysState.isPaused = false;
             stopLoop(); updateUIState();
         }
         function syncPanel() {
-            const m = simData.mode, hide = (id, h) => document.getElementById(id)?.classList.toggle('hidden', h);
-            hide('shapeBlock', !(m === 'electron' && simData.rxn !== 1));
-            const chk = (name, v) => { const el = document.querySelector(`input[name="${name}"][value="${v}"]`); if (el) el.checked = true; };
-            chk('simOption', m); chk('metalShape', simData.shape); chk('rxnOption', simData.rxn);
-            const env = document.getElementById('env-label-canvas');
-            if (env) env.textContent = SIM_CONFIG.modeNames[m] + ' · ' + SIM_CONFIG.rxnNames[m][simData.rxn];
+            const selected = document.querySelector(`input[name="rxnOption"][value="${simData.rxn}"]`);
+            if (selected) selected.checked = true;
         }
         function setMode(m) { simData.mode = m; simData.rxn = 0; buildRxnList(); resetRun(); syncPanel(); draw(); }
         function setRxn(i) { simData.rxn = i; resetRun(); syncPanel(); draw(); }
-        function syncLive() {
-            const run = isRun();
-            document.querySelectorAll('input[name="metalShape"], input[name="rxnOption"]').forEach(el => { el.disabled = run; });
-            const pct = Math.round(simData.progress * 100);
-            if (simData.pct !== pct) {
-                simData.pct = pct;
-                const v = document.getElementById('val-1'), b = document.getElementById('bar-1');
-                if (v) v.textContent = `${pct} %`;
-                if (b) b.style.width = `${pct}%`;
-            }
-        }
         function selfCheck() {
             Object.entries(EQ).forEach(([k, t]) => ['ox', 'red', 'oxP', 'redP'].forEach(r => console.assert(t.some(x => hasRole(x[1], r)), '반응식 역할 없음', k, r)));
             Object.keys(EQ).forEach(k => console.assert(MODELS[k] && OBS[k] && APP[k.slice(0, 2)], '반응 데이터 없음', k));
@@ -2977,10 +3087,9 @@
             const w = sysState.canvasLogicalWidth, h = sysState.canvasLogicalHeight;
             ctx.clearRect(0, 0, w, h);
             if (!w || !h) return;
-            syncLive();
             const L = computeLayout(w, h);
             ctx.save();
-            drawApparatus(L); drawModel(L); drawEquation(L);
+            drawApparatus(L); drawModel(L);
             ctx.restore();
         }
 
@@ -2989,11 +3098,10 @@
             const now = performance.now();
             const dt = simData.lastTs ? Math.min(0.05, (now - simData.lastTs) / 1000) : 0;
             simData.lastTs = now;
-            if (simData.done) { simData.done = false; simData.progress = 0; simData.bubbles = []; }   /* 완료 뒤 다시 시작 = 처음부터 */
             simData.time += dt;
             simData.progress = Math.min(1, simData.progress + dt / SIM_CONFIG.duration[simData.mode]);
             if (key() === 'o0') {
-                if (simData.progress > 0.04 && simData.progress < 1) {
+                if (simData.progress > 0.24 && simData.progress < 0.98) {
                     simData.spawn += dt * 14;
                     /* 기포는 그림 이미지 좌표(고무관 끝 → 석회수 수면) */
                     while (simData.spawn > 1) { simData.spawn--; simData.bubbles.push({ x: 898 + (Math.random() - 0.5) * 10, y: 512, r: 3.5 + Math.random() * 3.5 }); }
@@ -3013,12 +3121,21 @@
         /* ════════════════════════════════════════════════════════════════════════
            🚫 ZONE G — LOOP & TAB STATE MANAGER (수정 금지)
            ════════════════════════════════════════════════════════════════════════ */
-        function startLoop() { if (!sysState.isLooping) { sysState.isLooping = true; updateLoop(); } }
-        function stopLoop() { sysState.isLooping = false; }
+        let frameId = 0;
+        function startLoop() {
+            if (sysState.isLooping) return;
+            simData.lastTs = 0;
+            sysState.isLooping = true;
+            frameId = requestAnimationFrame(updateLoop);
+        }
+        function stopLoop() {
+            sysState.isLooping = false;
+            cancelAnimationFrame(frameId);
+        }
         function updateLoop() {
             if (!sysState.isLooping) return;
             updatePhysics(); draw();
-            requestAnimationFrame(updateLoop);
+            if (sysState.isLooping) frameId = requestAnimationFrame(updateLoop);
         }
 
         function saveTabState(shape) {
@@ -3077,49 +3194,89 @@
         }
 
         function updateUIState() {
-            updateZoomButtons();
-            const { statusIndicator, pauseBtn, helperText } = DOM;
-            if (!statusIndicator || !pauseBtn || !helperText) return;
-
-            const isRunning = sysState.isStarted && !sysState.isPaused;
-            const isPaused = sysState.isPaused;
-            const lock = isRunning; /* 동작 중 입력 잠금 */
-
-            if (DOM.varSlider1) DOM.varSlider1.disabled = lock;
-            if (DOM.directInputSingle) DOM.directInputSingle.disabled = lock;
-            if (DOM.ratioInputA) DOM.ratioInputA.disabled = lock;
-            if (DOM.ratioInputB) DOM.ratioInputB.disabled = lock;
-            document.querySelectorAll('.ratio-step-btn').forEach(button => {
-                button.disabled = lock;
+            const { pauseBtn, helperText } = DOM;
+            if (!pauseBtn || !helperText) return;
+            const running = isRun(), paused = sysState.isPaused, done = simData.done;
+            document.querySelectorAll('input[name="simOption"], input[name="rxnOption"]').forEach(input => {
+                input.disabled = running;
             });
-            if (DOM.customSelectTrigger) {
-                DOM.customSelectTrigger.disabled = lock;
-                if (lock && DOM.customSelectList && !DOM.customSelectList.classList.contains('hidden')) {
-                    DOM.customSelectList.classList.add('hidden');
-                    DOM.customSelectTrigger.setAttribute('aria-expanded', 'false');
-                }
-            }
-            if (DOM.radioOptions) DOM.radioOptions.forEach(r => r.disabled = lock);
-
-            if (isRunning) {
-                statusIndicator.className = "w-3 h-3 rounded-full bg-rose-500 border border-rose-300 animate-pulse translate-y-[1px]";
-                pauseBtn.className = "btn-action-pause col-span-2 py-2 border rounded-lg transition-colors";
-                pauseBtn.innerHTML = '|| 일시정지';
-                helperText.textContent = sysState.isDragging ? "🖐️ 위치 이동 중" : "▶️ 시뮬레이션 실행 중";
-                helperText.className = "helper-text-running whitespace-nowrap transition-colors";
-            } else if (isPaused) {
-                statusIndicator.className = "w-3 h-3 rounded-full bg-amber-400 border border-amber-300 translate-y-[1px]";
-                pauseBtn.className = "btn-action-start col-span-2 py-2 border rounded-lg transition-colors";
-                pauseBtn.innerHTML = '▶ 계속하기';
-                helperText.textContent = sysState.isDragging ? "🖐️ 위치 이동 중" : "⏸️ 일시정지 중";
-                helperText.className = "helper-text-paused whitespace-nowrap transition-colors";
+            const instructions = {
+                oxygen: '산소의 이동을 관찰하세요.',
+                electron: '전자의 이동을 관찰하세요.',
+                life: '어떤 물질이 산화·환원되는지 살펴보세요.'
+            };
+            pauseBtn.classList.toggle('btn-action-pause', running);
+            pauseBtn.classList.toggle('btn-action-start', !running);
+            if (done && !running && !paused) {
+                pauseBtn.innerHTML = `<svg class="btn-replay-icon" width="16" height="16" viewBox="0 0 24 24"
+                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 4v5h5M4.5 8.5A8 8 0 1 1 5.8 16" />
+                </svg>다시 보기`;
             } else {
-                statusIndicator.className = "w-3 h-3 rounded-full bg-emerald-500 border border-emerald-300 translate-y-[1px]";
-                pauseBtn.className = "btn-action-start col-span-2 py-2 border rounded-lg transition-colors";
-                pauseBtn.innerHTML = '▶ 시작';
-                helperText.textContent = "초기 상태를 설정하고 시작을 누르세요.";
-                helperText.className = "helper-text-default whitespace-nowrap transition-colors";
+                pauseBtn.textContent = running ? 'Ⅱ 일시정지' : paused ? '▶ 계속하기' : '▶ 시작';
             }
+            helperText.textContent = running ? instructions[simData.mode] : paused ? '일시정지 중입니다.' :
+                done ? '반응 결과를 확인하세요.' : '시작을 눌러 반응을 관찰하세요.';
+            helperText.className = (running ? 'helper-text-running' : paused ? 'helper-text-paused' : 'helper-text-default') + ' break-keep transition-colors';
+
+            const note = document.getElementById('sceneNote');
+            const noteText = done ? OUTCOME_NOTES[key()] : '';
+            note.innerHTML = chemicalMarkup(noteText);
+            note.hidden = !noteText;
+            note.dataset.outcome = String(done);
+            const result = document.getElementById('reactionResult');
+            result.hidden = !done;
+            if (done) renderResultEquation();
+        }
+
+        function renderResultEquation() {
+            const formula = document.getElementById('resultEquation');
+            const parts = EQ[key()].map(([term, role]) => {
+                const span = document.createElement('span');
+                span.textContent = term;
+                if (role) {
+                    span.dataset.role = role;
+                    const oxidation = hasRole(role, 'ox') || hasRole(role, 'oxP');
+                    const reduction = hasRole(role, 'red') || hasRole(role, 'redP');
+                    if (oxidation !== reduction) span.className = oxidation ? 'equation-ox' : 'equation-red';
+                }
+                return span;
+            });
+            const markers = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            markers.setAttribute('aria-hidden', 'true');
+            formula.replaceChildren(...parts, markers);
+            layoutResultEquation();
+        }
+
+        function layoutResultEquation() {
+            const formula = document.getElementById('resultEquation');
+            const markers = formula.querySelector('svg');
+            if (!simData.done || !markers) return;
+            const slot = document.getElementById('reactionResultSlot');
+            const button = document.getElementById('equationButton');
+            const available = slot.clientWidth - button.offsetWidth - 8;
+            if (available <= 0) return;
+            formula.style.fontSize = '';
+            const natural = formula.getBoundingClientRect().width;
+            if (natural > available) {
+                const fontSize = parseFloat(getComputedStyle(formula).fontSize);
+                formula.style.fontSize = `${fontSize * available / natural}px`;
+            }
+            const rect = formula.getBoundingClientRect();
+            if (!rect.width) return;
+            markers.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height + 36}`);
+            const midpoint = role => {
+                const term = formula.querySelector(`[data-role~="${role}"]`).getBoundingClientRect();
+                return term.left - rect.left + term.width / 2;
+            };
+            markers.innerHTML = [['ox', '산화', -1], ['red', '환원', 1]].map(([role, label, dir]) => {
+                const x1 = midpoint(role), x2 = midpoint(role + 'P'), color = COL[role];
+                const edge = dir < 0 ? 15 : rect.height + 21;
+                const bar = edge + dir * 9;
+                const labelX = (x1 + x2) / 2;
+                const gap = Math.min(13, (x2 - x1) * 0.4);
+                return `<path d="M ${x1} ${edge} V ${bar} H ${labelX - gap} M ${labelX + gap} ${bar} H ${x2} V ${edge} M ${x2 - 3} ${edge + dir * 3} L ${x2} ${edge} L ${x2 + 3} ${edge + dir * 3}" fill="none" stroke="${color}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/><text x="${labelX}" y="${bar}" text-anchor="middle" dominant-baseline="central" fill="${color}">${label}</text>`;
+            }).join('');
         }
         /* ════ ZONE G 끝 ════════════════════════════════════════════════════════ */
 
@@ -3153,7 +3310,7 @@
             sysState.canvasLogicalHeight = rect.height;
             simData.x = rect.width / 2; simData.y = rect.height / 2;
             for (const k in tabStates) { if (tabStates[k]) { tabStates[k].x = rect.width / 2; tabStates[k].y = rect.height / 2; } }
-            limitOffset(); draw();
+            limitOffset(); draw(); layoutResultEquation();
         }
 
         const isFullscreenActive = () =>
@@ -3272,7 +3429,6 @@
         });
 
         function toggleFullScreen() {
-            uiSound.playClick();
             const workspace = document.getElementById('workspace');
             if (!workspace) return;
 
@@ -3386,7 +3542,7 @@
             wrapEl.innerHTML = `
                 <div class="modal-container max-w-6xl" style="height:min(86dvh,760px);max-height:86dvh">
                     <div class="modal-header">
-                        <h3 class="modal-title flex items-center gap-2 min-w-0"><span class="truncate">반응식 칠판 · ${SIM_CONFIG.rxnNames[simData.mode][simData.rxn]}</span></h3>
+                        <h3 class="modal-title flex items-center gap-2 min-w-0"><span class="truncate">반응식 칠판 · ${chemicalMarkup(SIM_CONFIG.rxnNames[simData.mode][simData.rxn])}</span></h3>
                         <button id="eqBoardClose" class="modal-close-btn transition-colors" aria-label="닫기"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-slate-100 flex-none">
@@ -3399,8 +3555,16 @@
                         <canvas id="eqBoardBase" class="absolute inset-0 w-full h-full"></canvas>
                         <canvas id="eqBoardInk" class="absolute inset-0 w-full h-full" style="touch-action:none;cursor:crosshair"></canvas>
                     </div>
+                    <p id="eqBoardNote" hidden class="flex-none border-t border-slate-100 bg-slate-50 px-4 py-2 text-xs text-slate-600"></p>
                 </div>`;
             (document.getElementById('workspace') || document.body).appendChild(wrapEl);   /* 전체 화면에서도 보이게 */
+            const boardNote = wrapEl.querySelector('#eqBoardNote');
+            const equationNotes = {
+                e1: '생성물 속 이온: 마그네슘 이온(Mg²⁺), 산화 이온(O²⁻)',
+                l3: '이 반응식은 녹의 생성을 산화 철(Ⅲ)의 생성으로 단순화한 것입니다.'
+            };
+            boardNote.innerHTML = chemicalMarkup(equationNotes[key()] || '');
+            boardNote.hidden = !boardNote.textContent;
             const stage = wrapEl.querySelector('#eqBoardStage'), base = wrapEl.querySelector('#eqBoardBase'), ink = wrapEl.querySelector('#eqBoardInk');
             const tagsBox = wrapEl.querySelector('#eqBoardTags');
             let pen = COLORS[0][0], strokes = [], cur = null;
@@ -3432,17 +3596,17 @@
             });
             ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => ink.addEventListener(t, () => { cur = null; }));
             wrapEl.querySelectorAll('[data-pen]').forEach(b => b.addEventListener('click', () => {
-                pen = b.dataset.pen; uiSound.playClick();
+                pen = b.dataset.pen; 
                 ink.style.cursor = pen === 'erase' ? 'cell' : 'crosshair';
                 wrapEl.querySelectorAll('[data-pen]').forEach(o => { o.classList.toggle('border-indigo-500', o === b); o.classList.toggle('border-transparent', o !== b); });
             }));
-            wrapEl.querySelector('#eqBoardClear').addEventListener('click', () => { uiSound.playClick(); strokes = []; render(); });
-            tagsBox.addEventListener('change', () => { uiSound.playClick(); render(); });
+            wrapEl.querySelector('#eqBoardClear').addEventListener('click', () => { strokes = []; render(); });
+            tagsBox.addEventListener('change', () => { render(); });
             const ro = new ResizeObserver(render); ro.observe(stage);
             const close = () => { ro.disconnect(); document.removeEventListener('keydown', onKey); wrapEl.remove(); };
             const onKey = e => { if (e.key === 'Escape') close(); };
             document.addEventListener('keydown', onKey);
-            wrapEl.querySelector('#eqBoardClose').addEventListener('click', () => { uiSound.playClick(); close(); });
+            wrapEl.querySelector('#eqBoardClose').addEventListener('click', () => { close(); });
             wrapEl.addEventListener('click', e => { if (e.target === wrapEl) close(); });
             render();
         }
@@ -3450,29 +3614,14 @@
         function bindInputEvents() {
             const locked = () => sysState.isStarted && !sysState.isPaused;
 
-            /* 반응식을 누르면 칠판 팝업 (실행 중에도 열 수 있음) */
-            if (canvas) {
-                const inEq = e => {
-                    if (!eqHit) return false;
-                    const r = canvas.getBoundingClientRect();
-                    const x = (e.clientX - r.left) * sysState.canvasLogicalWidth / r.width, y = (e.clientY - r.top) * sysState.canvasLogicalHeight / r.height;
-                    return x >= eqHit.x && x <= eqHit.x + eqHit.w && y >= eqHit.y && y <= eqHit.y + eqHit.h;
-                };
-                canvas.addEventListener('click', e => { if (inEq(e)) { uiSound.playClick(); openEqBoard(); } });
-                canvas.addEventListener('pointermove', e => { canvas.style.cursor = inEq(e) ? 'pointer' : ''; });
-            }
+            bindEvent('equationButton', 'click', () => {
+                openEqBoard();
+            });
 
             /* 모드 (simOption은 실행 중 ZONE G가 잠금) */
             bindEvent('radioSelectContainer', 'change', (e) => {
                 if (e.target.name !== 'simOption') return;
                 setMode(e.target.value);
-            });
-
-            /* 금속 모양: 실행 중에는 무시 */
-            bindEvent('shapeContainer', 'change', (e) => {
-                if (e.target.name !== 'metalShape') return;
-                if (locked()) { syncPanel(); return; }
-                simData.shape = e.target.value; resetRun(); draw();
             });
 
             /* 반응 라디오 목록 — 목록이 모드마다 바뀌므로 위임 방식, 실행 중에는 무시 */
@@ -3494,7 +3643,7 @@
             /* 동작 중 입력 차단 토스트 */
             const showDisabledToast = (e) => {
                 if (e) { e.preventDefault(); e.stopPropagation(); }
-                showSimulationToast('일시정지 후 설정을 변경해 주세요.');
+                showSimulationToast('실행 중에는 다른 항목을 선택할 수 없습니다.');
             };
 
             const interceptInteraction = (e) => {
@@ -3547,26 +3696,12 @@
                 e.target.closest?.(TAP_FEEDBACK_SELECTOR)?.classList.remove('is-pen-hover');
             });
 
-            /* 사운드 */
-            const soundBtn = document.getElementById('sound-toggle-btn');
-            const popup = document.getElementById('volume-popup');
-            const muteBtn = document.getElementById('popup-mute-btn');
-            const slider = document.getElementById('volume-slider');
-            if (soundBtn && popup && muteBtn && slider) {
-                uiSound.setDOM(document.getElementById('sound-icon-main'), document.getElementById('sound-icon-popup'), slider);
-                soundBtn.addEventListener('click', (e) => { e.stopPropagation(); popup.classList.toggle('w-48'); popup.classList.toggle('w-0'); popup.classList.toggle('opacity-0'); popup.classList.toggle('opacity-100'); });
-                muteBtn.addEventListener('click', (e) => { e.stopPropagation(); uiSound.toggleMute(); if (parseFloat(slider.value) === 0) { popup.classList.remove('w-48', 'opacity-100'); popup.classList.add('w-0', 'opacity-0'); } });
-                slider.addEventListener('input', (e) => uiSound.setVolume(e.target.value));
-                window.addEventListener('click', (e) => { if (!soundBtn.contains(e.target) && !popup.contains(e.target) && popup.classList.contains('w-48')) { popup.classList.remove('w-48', 'opacity-100'); popup.classList.add('w-0', 'opacity-0'); } });
-            }
-
             /* 모바일 메뉴 */
             const moreMenuBtn = document.getElementById('moreMenuBtn');
             const mobileMenuPanel = document.getElementById('mobileMenuPanel');
             if (moreMenuBtn && mobileMenuPanel) {
                 const close = () => { mobileMenuPanel.classList.remove('w-[84px]', 'opacity-100'); mobileMenuPanel.classList.add('w-0', 'opacity-0'); };
                 const toggle = () => {
-                    uiSound.playClick();
                     const isOpen = mobileMenuPanel.classList.contains('w-[84px]');
                     if (!isOpen) { mobileMenuPanel.classList.remove('w-0', 'opacity-0'); mobileMenuPanel.classList.add('w-[84px]', 'opacity-100'); }
                     else { close(); }
@@ -3582,7 +3717,6 @@
 
             /* 모달 */
             const toggleModal = (id, show) => {
-                uiSound.playClick();
                 const modal = document.getElementById(id); if (!modal) return;
                 if (show) { modal.classList.remove('hidden'); document.body.style.overflow = 'hidden'; history.pushState(addFullscreenHistoryToken({ modalOpen: id }), ''); }
                 else { modal.classList.add('hidden'); document.body.style.overflow = ''; if (history.state?.modalOpen === id) history.back(); }
@@ -3615,7 +3749,6 @@
             if (shutterToggle && shutterContent) {
                 const shutterText = shutterToggle.querySelector('span');
                 shutterToggle.addEventListener('click', () => {
-                    uiSound.playClick();
                     const isOpen = shutterContent.classList.toggle('is-open');
                     shutterToggle.classList.toggle('is-open', isOpen);
                     if (shutterIcon) shutterIcon.classList.toggle('rotate-180', isOpen);
@@ -3625,14 +3758,16 @@
 
             /* 시작/일시정지 */
             bindEvent('pauseBtn', 'click', () => {
-                uiSound.playClick();
-                if (!sysState.isStarted) { sysState.isStarted = true; sysState.isPaused = false; startLoop(); }
+                if (!sysState.isStarted) {
+                    if (simData.done) resetRun();
+                    sysState.isStarted = true; sysState.isPaused = false; startLoop();
+                }
                 else { sysState.isPaused = !sysState.isPaused; sysState.isPaused ? stopLoop() : startLoop(); }
                 updateUIState(); draw();
             });
 
             /* 리셋 */
-            bindEvent('resetBtn', 'click', () => { uiSound.playClick(); initSimulation(); });
+            bindEvent('resetBtn', 'click', () => { initSimulation(); });
 
             /* 퀴즈 */
             function stabilizeQuizLayout() {
@@ -3650,8 +3785,8 @@
                 });
 
                 // 2) 찾아낸 가장 긴 텍스트를 투명 뼈대(Sizer)에 꽂아 넣습니다. (끝!)
-                sizerQ.textContent = longestQ;
-                sizerA.textContent = longestA;
+                sizerQ.innerHTML = chemicalMarkup(longestQ);
+                sizerA.innerHTML = chemicalMarkup(longestA);
             }
 
             function updateQuizUI() {
@@ -3664,16 +3799,16 @@
                 const prevBtn = document.getElementById('prevQuizBtn');
                 const nextBtn = document.getElementById('nextQuizBtn');
                 if (stepEl) stepEl.textContent = `질문 ${sysState.currentQuizIndex + 1} / ${CONTENT_CONFIG.quizzes.length}`;
-                if (qEl) qEl.innerText = q.q;
-                if (aEl) { aEl.textContent = q.a; aEl.classList.add('hidden'); }
+                if (qEl) qEl.innerHTML = chemicalMarkup(q.q);
+                if (aEl) { aEl.innerHTML = chemicalMarkup(q.a); aEl.classList.add('hidden'); }
                 if (showBtn) showBtn.classList.remove('hidden');
                 if (prevBtn) prevBtn.disabled = sysState.currentQuizIndex === 0;
                 if (nextBtn) nextBtn.disabled = sysState.currentQuizIndex === CONTENT_CONFIG.quizzes.length - 1;
             }
             bindEvent('quizBtn', 'click', () => { sysState.currentQuizIndex = 0; updateQuizUI(); toggleModal('quizBox', true); requestAnimationFrame(stabilizeQuizLayout); });
-            bindEvent('showAnswerBtn', 'click', () => { uiSound.playClick(); document.getElementById('answerText')?.classList.remove('hidden'); document.getElementById('showAnswerBtn')?.classList.add('hidden'); });
-            bindEvent('nextQuizBtn', 'click', () => { if (sysState.currentQuizIndex < CONTENT_CONFIG.quizzes.length - 1) { uiSound.playClick(); sysState.currentQuizIndex++; updateQuizUI(); } });
-            bindEvent('prevQuizBtn', 'click', () => { if (sysState.currentQuizIndex > 0) { uiSound.playClick(); sysState.currentQuizIndex--; updateQuizUI(); } });
+            bindEvent('showAnswerBtn', 'click', () => { document.getElementById('answerText')?.classList.remove('hidden'); document.getElementById('showAnswerBtn')?.classList.add('hidden'); });
+            bindEvent('nextQuizBtn', 'click', () => { if (sysState.currentQuizIndex < CONTENT_CONFIG.quizzes.length - 1) { sysState.currentQuizIndex++; updateQuizUI(); } });
+            bindEvent('prevQuizBtn', 'click', () => { if (sysState.currentQuizIndex > 0) { sysState.currentQuizIndex--; updateQuizUI(); } });
             window.addEventListener('resize', debounce(stabilizeQuizLayout, 100));
 
             /* 캔버스 상단 탭 */
@@ -3695,8 +3830,8 @@
                 window.addEventListener('resize', debounce(updateTabScrollIndicators, 100));
                 setTimeout(updateTabScrollIndicators, 150);
 
-                bindEvent('btnScrollLeft', 'click', () => { uiSound.playClick(); shapeTabsDOM.scrollBy({ left: -120, behavior: 'smooth' }); });
-                bindEvent('btnScrollRight', 'click', () => { uiSound.playClick(); shapeTabsDOM.scrollBy({ left: 120, behavior: 'smooth' }); });
+                bindEvent('btnScrollLeft', 'click', () => { shapeTabsDOM.scrollBy({ left: -120, behavior: 'smooth' }); });
+                bindEvent('btnScrollRight', 'click', () => { shapeTabsDOM.scrollBy({ left: 120, behavior: 'smooth' }); });
 
                 let isDownTab = false, startXTab = 0, scrollLeftTab = 0;
                 shapeTabsDOM.addEventListener('mousedown', (e) => { isDownTab = true; startXTab = e.pageX - shapeTabsDOM.offsetLeft; scrollLeftTab = shapeTabsDOM.scrollLeft; });
