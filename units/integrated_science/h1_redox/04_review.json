@@ -1,0 +1,32 @@
+{
+  "approved": true,
+  "approver": "사용자 (채팅 \"승인\", 2026-12-02)",
+  "date": "2026-12-02",
+  "gates": {
+    "result": "ALL 통과 218 / 실패 0",
+    "console_errors": 0,
+    "note": "Windows에서 PYTHONUTF8=1, CHROME_PATH 지정으로 실행"
+  },
+  "N1": {
+    "standard": "[10통과2-01-03] 지도서 원문 확인 (00_research.json)",
+    "concept_cards": 3,
+    "quizzes": 6,
+    "quiz_note": "T셀파 검수 수정본(2026-11-26)의 단답형 6문항에서 3·5·6번 교체(2026-12-02 사용자 요청): 같은 반응(구리+질산 은)이 겹치던 3번 → 세포호흡에서 산화되는 물질, 둘 중 하나 고르기였던 5·6번 → '환원'·'일산화 탄소'를 답하는 단답형. '환원제'는 교과서에 없어 쓰지 않음. 개념 정리 '세포 호흡' → '세포호흡'(교과서 표기)"
+  },
+  "N2": {
+    "media": "contents/ 이미지 11장은 Higgsfield AI로 직접 생성(01_spec.json media에 작업 번호). 용광로는 검수 수정본의 blast_furnace_zones.webp. clarchive 참고 그림 없음(03_reference.json skipped)"
+  },
+  "template": {
+    "type": "T_Fixed",
+    "removed_features": ["zoom", "drag", "env_panel", "sound", "env_canvas"],
+    "must_keep_5": "유지"
+  },
+  "locked_zone_exceptions": "01_spec.json에 기록 — D·G·H·HTML·J: 2026-11-26 T셀파 검수 수정본(산화환원_수정_내역_및_검수_의견.pdf) 그대로 채택",
+  "screen_check": {
+    "captures": "검수 수정본 기준 scenarios.json 캡처(2026-11-26) + 2026-12-02 바꾼 퀴즈 3·5·6번과 1번 정답 화면 (PC 1440×900, 아이폰SE 375×667, S20 울트라 412×915)",
+    "fixed_after_review": "퀴즈 1·6번 반응식 안 공백을 줄바꿈 없는 공백으로 — 모바일에서 반응식이 중간에 끊기지 않음",
+    "known_minor": "모바일 퀴즈에서 단어 중간 줄바꿈('무엇일/까?') — 공식 템플릿 동작이라 그대로 둠 (사용자 확인 2026-12-02)"
+  },
+  "not_checked_by_claude": "실제 기기·브라우저(크롬·엣지·웨일·삼성 인터넷·사파리 아이폰/아이패드) 확인은 사람 검수 몫",
+  "status": "승인 완료 — T셀파 검수 수정본(2026-11-26) 채택 + 퀴즈 3·5·6번 교체·세포호흡 표기 통일·반응식 줄바꿈 수정 (2026-12-02)"
+}
